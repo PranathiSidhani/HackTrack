@@ -1,0 +1,41 @@
+
+:root {
+  font-family: 'Inter', sans-serif;
+  color-scheme: light;
+
+  --bg-primary: #F8FAFC;
+  --bg-sidebar: #FFFFFF;
+  --bg-card: #FFFFFF;
+
+  --color-primary: #2563EB;
+  --color-accent: #0284C7;
+
+  --text-primary: #0F172A;
+  --text-secondary: #64748B;
+
+  --border-color: #E2E8F2;
+
+  --color-success: #16A34A;
+  --color-warning: #D97706;
+  --color-error: #DC2626;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg-primary: #0B1224;
+  --bg-sidebar: #080F1F;
+  --bg-card: #111C33;
+
+  --color-primary: #2563EB;
+  --color-accent: #38BDF8;
+
+  --text-primary: #E2E8F0;
+  --text-secondary: #94A3B8;
+
+  --border-color: #26344D;
+
+  --color-success: #22C55E;
+  --color-warning: #F59E0B;
+  --color-error: #EF4444;
+}
