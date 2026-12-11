@@ -4,23 +4,111 @@
 
 **GitHub Repository:** https://github.com/PranathiSidhani/HackTrack
 
-The project uses Git and GitHub for version control and team collaboration.
+HackTrack uses Git and GitHub for version control, collaboration and integration.
 
-All four members work on the same repository using separate branches.
+All four members work on the same repository using separate development branches. The integration lead coordinates the main branch and ensures that all modules work together.
 
-## 2. Branch Structure
+## 2. Branch Structure and Module Ownership
 
-| Branch                      | Responsibility                                |
-| --------------------------- | --------------------------------------------- |
-| `main`                      | Stable, integrated project code               |
-| `member-1-auth-college`     | Authentication, users and colleges            |
-| `member-2-hackathons-teams` | Hackathons, teams and registrations           |
-| `member-3-payment-qr`       | Payments and QR tickets                       |
-| `member-4-attendance-jury`  | Attendance, submissions, jury and evaluations |
+The project uses one main branch and four dedicated development branches.
 
-The integration lead manages the main branch and coordinates merges.
+| Branch                      | Responsibility                                                                                                              |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `main`                      | Stable, integrated project code                                                                                             |
+| `member-1-auth-college`     | Authentication, users, roles, colleges and students                                                                         |
+| `member-2-hackathons-teams` | Hackathons, rounds, teams, invitations, registrations and project submissions                                               |
+| `member-3-payment-qr`       | Payment orders, Razorpay verification, webhooks, payment transactions and individual QR tickets                             |
+| `member-4-attendance-jury`  | Attendance verification, check-in/check-out, jury assignments, evaluation frameworks, evaluation scores, results and awards |
 
-**Important:** Never work directly on `main`.
+### Member 1 – Authentication and College Management
+
+Responsible for:
+
+- User registration and login.
+- Authentication and authorization.
+- User profiles and role management.
+- Role-based access control.
+- College registration and management.
+- College verification.
+- Student profiles.
+- Student-college association and verification.
+
+**Branch:** `member-1-auth-college`
+
+### Member 2 – Hackathons, Teams and Submissions
+
+Responsible for:
+
+- Hackathon creation and management.
+- Hackathon discovery and filtering.
+- Hackathon rounds.
+- Team creation and management.
+- Team member management.
+- Team invitations and acceptance.
+- Team registration for hackathons.
+- Project submission management.
+- Submission descriptions, documents, GitHub links and demo links.
+- Submission updates and retrieval.
+
+**Branch:** `member-2-hackathons-teams`
+
+### Member 3 – Payments and QR Tickets
+
+Responsible for:
+
+- Payment order creation.
+- Razorpay integration.
+- Payment verification.
+- Payment webhook handling.
+- Payment transaction records.
+- Payment status management.
+- Individual QR ticket generation for every registered team member.
+- QR ticket verification support.
+- Ticket regeneration and security.
+
+**Branch:** `member-3-payment-qr`
+
+### Member 4 – Attendance, Jury and Results
+
+Responsible for:
+
+- QR-based attendance verification.
+- Student check-in and check-out.
+- Attendance records.
+- Attendance checkpoints.
+- Jury member assignments.
+- Custom evaluation framework implementation.
+- Evaluation criteria and weightage.
+- Jury evaluation and scoring.
+- Evaluation result aggregation.
+- Hackathon results and awards.
+- Result publication.
+
+**Branch:** `member-4-attendance-jury`
+
+### Integration Lead – Project Coordinator
+
+The integration lead is responsible for:
+
+- Managing the main branch.
+- Reviewing and merging Pull Requests.
+- Coordinating database migration numbering.
+- Maintaining API contract consistency.
+- Resolving integration conflicts.
+- Testing integrated modules.
+- Coordinating shared backend and frontend components.
+- Maintaining project-wide consistency.
+
+Shared modules coordinated by the integration lead:
+
+- Notifications.
+- Analytics.
+- Achievements and student achievement passport.
+- Inter-college leaderboard.
+- Reports.
+- Audit logs.
+
+**Important:** Every member owns their assigned module, but shared components and integration decisions must be coordinated with the integration lead.
 
 ## 3. Initial Setup
 
@@ -63,7 +151,7 @@ git branch -a
 
 ## 5. Switch to Your Assigned Branch
 
-Each member must switch to their own branch.
+Each member must switch to their own development branch.
 
 **Member 1:**
 
@@ -95,9 +183,15 @@ Run this to confirm your current branch:
 git branch
 ```
 
-The branch with `*` is your current branch.
+The branch marked with `*` is your current branch.
 
-If you have already created your local branch, use `git switch branch-name` instead of creating it again.
+If you have already created your local branch, use:
+
+```powershell
+git switch branch-name
+```
+
+Do not create the same local branch again.
 
 ## 6. Before Starting Daily Work
 
@@ -107,31 +201,44 @@ Always fetch the latest remote updates:
 git fetch origin
 ```
 
-Update your branch with the latest integrated code from main:
+Update your local main branch:
 
 ```powershell
 git switch main
-git pull origin main
+git pull --ff-only origin main
+```
+
+Switch back to your assigned branch:
+
+```powershell
 git switch your-branch-name
+```
+
+Merge the latest integrated code from main:
+
+```powershell
 git merge main
 ```
 
-Replace `your-branch-name` with your assigned branch.
-
 Resolve any merge conflicts before continuing.
+
+**Important:** Never merge your unfinished work directly into main. Only bring changes from main into your development branch.
 
 ## 7. Working on Your Module
 
 Follow this process:
 
 1. Confirm that you are on your assigned branch.
-2. Pull the latest integrated changes.
+2. Fetch and integrate the latest changes from main.
 3. Work only on your assigned module.
-4. Test your code.
-5. Save all changes.
-6. Check which files have changed.
+4. Follow the project folder structure.
+5. Follow the agreed API contracts.
+6. Coordinate shared entity or DTO changes.
+7. Test your implementation.
+8. Save all changes.
+9. Review the modified files.
 
-Check branch:
+Check your current branch:
 
 ```powershell
 git branch
@@ -143,7 +250,7 @@ Check modified files:
 git status
 ```
 
-Review changes:
+Review code changes:
 
 ```powershell
 git diff
@@ -155,6 +262,12 @@ Add your changes:
 
 ```powershell
 git add .
+```
+
+Before committing, verify the staged files:
+
+```powershell
+git status
 ```
 
 Create a meaningful commit:
@@ -175,16 +288,23 @@ For subsequent pushes:
 git push
 ```
 
-Use meaningful commit messages, such as:
+### Recommended Commit Messages
+
+Examples:
 
 - `Add user registration API`
-- `Implement college verification`
-- `Add hackathon creation`
-- `Implement team invitations`
+- `Implement JWT authentication`
+- `Add college verification`
+- `Implement hackathon creation`
+- `Add team invitation functionality`
+- `Implement project submission APIs`
 - `Integrate Razorpay payment`
 - `Generate individual QR tickets`
 - `Implement attendance verification`
 - `Add configurable jury evaluation`
+- `Implement result publication`
+
+Use clear commit messages that describe the changes.
 
 ## 9. Creating a Pull Request
 
@@ -193,7 +313,7 @@ After pushing your changes:
 1. Open the GitHub repository.
 2. Select the **Pull requests** tab.
 3. Click **New pull request**.
-4. Select your feature branch as the source branch.
+4. Select your development branch as the source branch.
 5. Select `main` as the target branch.
 6. Review the changed files.
 7. Add a meaningful title and description.
@@ -209,7 +329,8 @@ Example:
 - Added user registration and login.
 - Implemented role-based access.
 - Added college management APIs.
-- Tested the implemented endpoints.
+- Added student verification.
+- Tested implemented endpoints.
 
 Always verify that the target branch is `main`.
 
@@ -221,27 +342,36 @@ The integration lead must:
 2. Check whether the code follows the project structure.
 3. Verify that API contracts are followed.
 4. Check for accidental changes to another member's module.
-5. Test the integration.
-6. Resolve conflicts if necessary.
-7. Merge the Pull Request into `main`.
+5. Verify database migration compatibility.
+6. Test the integrated functionality.
+7. Resolve conflicts if necessary.
+8. Merge the Pull Request into `main`.
 
-Prefer **Squash and merge** for clean, organized integration history.
+Prefer **Squash and merge** for clean and organized integration history.
 
 Do not merge untested code.
 
+After merging, communicate the changes to all members.
+
 ## 11. Updating Your Branch After a Merge
 
-Once a Pull Request is merged into `main`, other members should fetch the latest code:
+Once a Pull Request is merged into `main`, other members should fetch the latest code.
 
 ```powershell
 git fetch origin
 git switch main
-git pull origin main
+git pull --ff-only origin main
 git switch your-branch-name
 git merge main
 ```
 
 Resolve conflicts, test your module and continue working.
+
+Push your branch if the merge created a new merge commit:
+
+```powershell
+git push
+```
 
 ## 12. Handling Merge Conflicts
 
@@ -259,7 +389,7 @@ If Git reports a merge conflict:
 git add .
 ```
 
-Complete the merge:
+Complete the merge if Git has not already created the merge commit:
 
 ```powershell
 git commit -m "Resolve merge conflicts"
@@ -267,7 +397,20 @@ git commit -m "Resolve merge conflicts"
 
 If Git automatically creates the merge commit, a separate commit may not be necessary.
 
-Ask the integration lead for help if the conflict affects shared files or database migrations.
+Ask the integration lead for help if the conflict affects:
+
+- Shared entities.
+- API contracts.
+- Security configuration.
+- Database migrations.
+- Common DTOs.
+- Shared frontend components.
+
+If you need to cancel an unfinished merge:
+
+```powershell
+git merge --abort
+```
 
 ## 13. Important Collaboration Rules
 
@@ -283,81 +426,103 @@ Ask the integration lead for help if the conflict affects shared files or databa
 10. Communicate before changing shared files.
 11. Keep API contracts and database changes synchronized.
 12. Merge only after review and successful testing.
+13. Do not independently change shared database structures.
+14. Do not create conflicting Flyway migration version numbers.
+15. Coordinate changes to common entities and relationships before implementation.
 
 ## 14. Shared File Coordination
 
-Some files are shared across multiple modules:
+Some files and components are shared across multiple modules:
 
-- Root `README.md`
-- `pom.xml`
-- Frontend `package.json`
-- Database migration files
-- Security configuration
-- Common DTOs and response classes
-- Shared frontend components
-- API contract documentation
+- Root `README.md`.
+- Backend `pom.xml`.
+- Frontend `package.json`.
+- Database migration files.
+- Security configuration.
+- Common DTOs and response classes.
+- Shared frontend components.
+- API contract documentation.
+- Application configuration files.
 
-Rules:
+### Coordination Rules
 
 - Coordinate changes with the integration lead.
 - Avoid editing the same shared file simultaneously.
 - Assign one person to coordinate database migration numbering.
 - Communicate changes to shared APIs before implementation.
 - Avoid committing incomplete shared configuration.
+- Inform other members when a shared entity or API changes.
+
+### Database Migration Coordination
+
+Flyway migrations must have unique, sequential version numbers.
+
+The integration lead coordinates the migration sequence and approves new migration numbers before members create migration files.
+
+Never allow two members to independently create migrations using the same version number.
 
 ## 15. Recommended Daily Workflow
 
-| Stage | Activity                         |
-| ----- | -------------------------------- |
-| 1     | Fetch latest repository updates  |
-| 2     | Update your assigned branch      |
-| 3     | Implement your assigned tasks    |
-| 4     | Test your module                 |
-| 5     | Commit changes                   |
-| 6     | Push your branch                 |
-| 7     | Create a Pull Request            |
-| 8     | Review and merge                 |
-| 9     | Update branches with latest main |
+| Stage | Activity                            |
+| ----- | ----------------------------------- |
+| 1     | Fetch latest repository updates     |
+| 2     | Update your assigned branch         |
+| 3     | Implement assigned tasks            |
+| 4     | Test your module                    |
+| 5     | Review modified files               |
+| 6     | Commit changes                      |
+| 7     | Push your branch                    |
+| 8     | Create a Pull Request               |
+| 9     | Integration lead reviews and merges |
+| 10    | Update branches with latest main    |
 
 ## 16. Emergency Git Commands
 
-Check current branch:
+### Check current branch
 
 ```powershell
 git branch
 ```
 
-Check working-tree status:
+### Check working-tree status
 
 ```powershell
 git status
 ```
 
-Fetch updates:
+### Fetch updates
 
 ```powershell
 git fetch origin
 ```
 
-Switch branches:
+### Switch branches
 
 ```powershell
 git switch branch-name
 ```
 
-Discard unstaged changes to a specific file (use carefully):
-
-```powershell
-git restore filename
-```
-
-View recent commits:
+### View recent commits
 
 ```powershell
 git log --oneline -10
 ```
 
-Abort an unfinished merge:
+### View changed files
+
+```powershell
+git diff --name-only
+```
+
+### Discard unstaged changes to a specific file
+
+```powershell
+git restore filename
+```
+
+Use this carefully because discarded changes cannot easily be recovered.
+
+### Abort an unfinished merge
 
 ```powershell
 git merge --abort
@@ -368,5 +533,14 @@ git merge --abort
 ## 17. Final Collaboration Principle
 
 Every member owns their module, but the entire team owns the quality of HackTrack.
+
+- Separate branches.
+- Independent development.
+- Clear module ownership.
+- Coordinated database changes.
+- Consistent API contracts.
+- Reviewed Pull Requests.
+- Proper testing.
+- One integrated project.
 
 **Separate branches. Independent development. Reviewed Pull Requests. One integrated project.**
