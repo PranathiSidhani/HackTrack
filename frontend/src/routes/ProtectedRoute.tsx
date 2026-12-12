@@ -1,35 +1,10 @@
 import { Navigate, Outlet } from "react-router-dom";
+import { useAuth } from "../context/useAuth";
 import type { UserRole } from "../types/auth";
+import RoleRedirect from "./RoleRedirect";
 
-interface ProtectedRouteProps {
-  allowedRoles: UserRole[];
+export default function ProtectedRoute({ allowedRoles }: { allowedRoles: UserRole[] }) {
+  const { user } = useAuth();
+  if (!user) return <Navigate to="/login" replace />;
+  return allowedRoles.includes(user.role) ? <Outlet /> : <RoleRedirect />;
 }
-
-const roleDashboard: Record<UserRole, string> = {
-  student: "/student/dashboard",
-  organizer: "/organizer/dashboard",
-  college: "/college/dashboard",
-  jury: "/jury/dashboard",
-  admin: "/admin/dashboard",
-};
-
-function ProtectedRoute({ allowedRoles }: ProtectedRouteProps) {
-  const token = localStorage.getItem("hacktrack-token");
-  const role = localStorage.getItem("hacktrack-role") as UserRole | null;
-
-  if (!token || !role) {
-    return <Navigate to="/login" replace />;
-  }
-
-  if (!Object.hasOwn(roleDashboard, role)) {
-    return <Navigate to="/login" replace />;
-  }
-
-  if (!allowedRoles.includes(role)) {
-    return <Navigate to={roleDashboard[role]} replace />;
-  }
-
-  return <Outlet />;
-}
-
-export default ProtectedRoute;
