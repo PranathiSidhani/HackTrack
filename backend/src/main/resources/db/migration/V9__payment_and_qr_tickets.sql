@@ -1,6 +1,6 @@
 -- =========================================================
 -- HACKTRACK
--- V4: Payment Orders, Transactions, Webhooks & QR Tickets
+-- V9: Payment Orders, Transactions, Webhooks & QR Tickets
 -- =========================================================
 
 CREATE TABLE payment_orders (
