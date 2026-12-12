@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Receipt } from "lucide-react";
-import { paymentTicketApi, PaymentDetails } from "../services/paymentTicketApi";
+import { paymentTicketApi, type PaymentDetails } from "../services/paymentTicketApi";
 
 interface Props {
   registrationId?: string;

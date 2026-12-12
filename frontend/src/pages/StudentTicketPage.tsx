@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
 import { Printer, RefreshCw, ShieldCheck, Info } from "lucide-react";
-import { paymentTicketApi, StudentTicket } from "../services/paymentTicketApi";
+import { paymentTicketApi, type StudentTicket } from "../services/paymentTicketApi";
 
 export const StudentTicketPage: React.FC = () => {
   const { registrationId } = useParams<{ registrationId: string }>();
