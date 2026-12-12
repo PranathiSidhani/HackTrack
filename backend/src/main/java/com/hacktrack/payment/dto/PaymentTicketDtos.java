@@ -1,0 +1,63 @@
+package com.hacktrack.payment.dto;
+
+import java.time.Instant;
+import java.util.UUID;
+
+public final class PaymentTicketDtos {
+    private PaymentTicketDtos() {}
+
+    public record ApiEnvelope<T>(boolean success, String message, T data) {
+        public static <T> ApiEnvelope<T> ok(String message, T data) {
+            return new ApiEnvelope<>(true, message, data);
+        }
+    }
+
+    public record CreateOrderRequest(UUID registrationId) {}
+
+    public record CreateOrderResponse(
+        UUID paymentOrderId,
+        String keyId,
+        String razorpayOrderId,
+        Long amountPaise,
+        String currency,
+        UUID registrationId
+    ) {}
+
+    public record VerifyPaymentRequest(
+        String razorpayOrderId,
+        String razorpayPaymentId,
+        String razorpaySignature
+    ) {}
+
+    public record PaymentDetailsResponse(
+        UUID id,
+        UUID registrationId,
+        String razorpayOrderId,
+        String razorpayPaymentId,
+        Long amountPaise,
+        String currency,
+        String status,
+        Instant createdAt
+    ) {}
+
+    public record StudentTicketResponse(
+        UUID id,
+        String ticketCode,
+        String qrToken,
+        UUID registrationId,
+        UUID hackathonId,
+        UUID studentId,
+        String status,
+        Instant createdAt,
+        Instant checkedInAt
+    ) {}
+
+    public record TicketValidationResult(
+        boolean valid,
+        String code,
+        UUID ticketId,
+        UUID registrationId,
+        UUID hackathonId,
+        String message
+    ) {}
+}

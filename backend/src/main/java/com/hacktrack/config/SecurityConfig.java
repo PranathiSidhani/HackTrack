@@ -1,4 +1,3 @@
-
 package com.hacktrack.config;
 
 import org.springframework.context.annotation.Bean;
@@ -15,8 +14,9 @@ public class SecurityConfig {
             throws Exception {
 
         http
+            .csrf(csrf -> csrf.ignoringRequestMatchers("/api/v1/**"))
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/api/v1/health").permitAll()
+                .requestMatchers("/api/v1/health", "/api/v1/payments/webhook").permitAll()
                 .anyRequest().authenticated()
             )
             .httpBasic(Customizer.withDefaults());

@@ -5,6 +5,10 @@ import DashboardHome from "../pages/DashboardHome";
 import DashboardLayout from "../layouts/DashboardLayout";
 import ProtectedRoute from "./ProtectedRoute";
 
+import { TeamPaymentPage } from "../pages/TeamPaymentPage";
+import { StudentTicketPage } from "../pages/StudentTicketPage";
+import { PaymentHistoryPage } from "../pages/PaymentHistoryPage";
+
 function AppRoutes() {
   return (
     <Routes>
@@ -76,6 +80,11 @@ function AppRoutes() {
 
       {/* Unknown routes */}
       <Route path="*" element={<Navigate to="/" replace />} />
+      
+      <Route path="/payments/registration/:registrationId" element={<TeamPaymentPage />} />
+      <Route path="/payments/history" element={<PaymentHistoryPage />} />
+      <Route path="/tickets/registration/:registrationId" element={<StudentTicketPage />} />
+
     </Routes>
   );
 }
