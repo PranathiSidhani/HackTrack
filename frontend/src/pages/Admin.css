@@ -1,0 +1,58 @@
+.admin-panel { max-width: 1120px; }
+.admin-row, .admin-controls, .admin-filters, .admin-filters form {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  min-width: 0;
+}
+.admin-row {
+  padding: 20px 0;
+  border-top: 1px solid var(--border-color);
+  justify-content: space-between;
+}
+.admin-row > div { max-width: 100%; }
+.admin-row p, .admin-row small { color: var(--text-secondary); margin-top: 4px; }
+.admin-row button, .admin-tabs button { font-weight: 600; }
+.admin-panel button:disabled { opacity: .5; cursor: default; }
+.admin-panel .remove { color: var(--color-error); }
+.admin-section { margin: 32px 0 12px; }
+.admin-tabs { margin-bottom: 16px; }
+.admin-tabs button { padding: 6px 0; border-bottom: 3px solid transparent; }
+.admin-tabs [aria-pressed="true"] { border-color: var(--color-primary); }
+.admin-filters { margin-bottom: 22px; }
+.admin-filters form { flex: 1 1 260px; flex-wrap: nowrap; }
+.admin-filters select, .admin-controls select { width: auto; max-width: 100%; margin: 0; }
+.admin-filters input { margin: 0; flex: 1; }
+.admin-pagination { justify-content: flex-end; border-top: 1px solid var(--border-color); padding-top: 20px; }
+.admin-pagination span { margin-right: auto; color: var(--text-secondary); }
+.admin-confirm {
+  width: min(460px, 92vw);
+  margin: auto;
+  border-radius: 18px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  padding: 26px;
+  box-shadow: 0 25px 60px #0003;
+  overflow-wrap: anywhere;
+}
+.admin-confirm::backdrop { background: rgba(7, 15, 32, .6); }
+.admin-confirm p { margin: 12px 0 20px; }
+.admin-confirm textarea {
+  display: block;
+  width: 100%;
+  margin: 8px 0 20px;
+  padding: 10px;
+  resize: vertical;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-primary);
+  font-weight: 400;
+}
+.admin-confirm .profile-actions { justify-content: flex-end; }
+.admin-confirm .danger { background: #b91c1c; }
+@media (max-width: 680px) {
+  .admin-filters select, .admin-controls select { width: 100%; }
+  .admin-pagination span { width: 100%; }
+}

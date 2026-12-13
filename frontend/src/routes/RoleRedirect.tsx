@@ -1,23 +1,8 @@
 import { Navigate } from "react-router-dom";
-import type { UserRole } from "../types/auth";
+import { useAuth } from "../context/useAuth";
+import { dashboards } from "../types/auth";
 
-const roleDashboard: Record<UserRole, string> = {
-  student: "/student/dashboard",
-  organizer: "/organizer/dashboard",
-  college: "/college/dashboard",
-  jury: "/jury/dashboard",
-  admin: "/admin/dashboard",
-};
-
-function RoleRedirect() {
-  const token = localStorage.getItem("hacktrack-token");
-  const role = localStorage.getItem("hacktrack-role") as UserRole | null;
-
-  if (!token || !role || !Object.hasOwn(roleDashboard, role)) {
-    return <Navigate to="/login" replace />;
-  }
-
-  return <Navigate to={roleDashboard[role]} replace />;
+export default function RoleRedirect() {
+  const { user } = useAuth();
+  return <Navigate to={user ? dashboards[user.role] : "/login"} replace />;
 }
-
-export default RoleRedirect;
