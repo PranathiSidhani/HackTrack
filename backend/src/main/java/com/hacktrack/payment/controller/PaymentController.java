@@ -3,6 +3,7 @@ package com.hacktrack.payment.controller;
 import com.hacktrack.payment.dto.PaymentTicketDtos.*;
 import com.hacktrack.payment.entity.PaymentOrder;
 import com.hacktrack.payment.entity.PaymentTransaction;
+import com.hacktrack.payment.repository.HackTrackLookupRepository;
 import com.hacktrack.payment.repository.PaymentOrderRepository;
 import com.hacktrack.payment.repository.PaymentTransactionRepository;
 import com.hacktrack.payment.security.CurrentUserResolver;
@@ -23,16 +24,19 @@ public class PaymentController {
     private final PaymentAndTicketService paymentService;
     private final PaymentOrderRepository orderRepo;
     private final PaymentTransactionRepository txRepo;
+    private final HackTrackLookupRepository lookupRepo;
     private final CurrentUserResolver currentUserResolver;
 
     public PaymentController(
             PaymentAndTicketService paymentService,
             PaymentOrderRepository orderRepo,
             PaymentTransactionRepository txRepo,
+            HackTrackLookupRepository lookupRepo,
             CurrentUserResolver currentUserResolver) {
         this.paymentService = paymentService;
         this.orderRepo = orderRepo;
         this.txRepo = txRepo;
+        this.lookupRepo = lookupRepo;
         this.currentUserResolver = currentUserResolver;
     }
 
@@ -64,27 +68,69 @@ public class PaymentController {
         return ResponseEntity.ok(ApiEnvelope.ok("Webhook processed", null));
     }
 
+    @GetMapping("/registration/{id}/summary")
+    public ResponseEntity<ApiEnvelope<RegistrationPaymentSummaryResponse>> getRegistrationPaymentSummary(
+            @PathVariable("id") UUID registrationId,
+            Authentication authentication) {
+        boolean isAdmin = hasRole(authentication, "ROLE_ADMIN");
+        UUID studentId = isAdmin ? null : currentUserResolver.resolveStudentId(authentication);
+        var summary = paymentService.getRegistrationPaymentSummary(registrationId, studentId, isAdmin);
+        return ResponseEntity.ok(ApiEnvelope.ok("Registration payment summary retrieved", summary));
+    }
+
+    @GetMapping("/my")
+    public ResponseEntity<ApiEnvelope<List<PaymentDetailsResponse>>> getMyPayments(Authentication authentication) {
+        UUID studentId = currentUserResolver.resolveStudentId(authentication);
+        List<PaymentDetailsResponse> list = orderRepo.findByInitiatedByStudentIdOrderByCreatedAtDesc(studentId).stream()
+                .map(o -> paymentService.toPaymentDetails(o, findCapturedPaymentId(o)))
+                .toList();
+        return ResponseEntity.ok(ApiEnvelope.ok("Student payment history retrieved", list));
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<ApiEnvelope<PaymentDetailsResponse>> getPaymentById(
             @PathVariable UUID id,
             Authentication authentication) {
-        UUID studentId = currentUserResolver.resolveStudentId(authentication);
+        boolean isAdmin = hasRole(authentication, "ROLE_ADMIN");
         PaymentOrder order = orderRepo.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Payment not found"));
-        if (!order.getInitiatedByStudentId().equals(studentId)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied");
+        if (!isAdmin) {
+            UUID studentId = currentUserResolver.resolveStudentId(authentication);
+            if (!lookupRepo.isStudentInRegistrationTeam(order.getRegistrationId(), studentId)) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied");
+            }
         }
-        String txId = txRepo.findByRegistrationIdOrderByCreatedAtDesc(order.getRegistrationId()).stream()
-                .findFirst().map(PaymentTransaction::getRazorpayPaymentId).orElse(null);
-        return ResponseEntity.ok(ApiEnvelope.ok("Payment details retrieved", paymentService.toPaymentDetails(order, txId)));
+        return ResponseEntity.ok(ApiEnvelope.ok("Payment details retrieved",
+                paymentService.toPaymentDetails(order, findCapturedPaymentId(order))));
     }
 
     @GetMapping("/registration/{id}")
     public ResponseEntity<ApiEnvelope<List<PaymentDetailsResponse>>> getPaymentsByRegistration(
-            @PathVariable("id") UUID registrationId) {
+            @PathVariable("id") UUID registrationId,
+            Authentication authentication) {
+        boolean isAdmin = hasRole(authentication, "ROLE_ADMIN");
+        if (!isAdmin) {
+            UUID studentId = currentUserResolver.resolveStudentId(authentication);
+            if (!lookupRepo.isStudentInRegistrationTeam(registrationId, studentId)) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied to this registration's payments");
+            }
+        }
         List<PaymentDetailsResponse> list = orderRepo.findByRegistrationIdOrderByCreatedAtDesc(registrationId).stream()
-                .map(o -> paymentService.toPaymentDetails(o, null))
+                .map(o -> paymentService.toPaymentDetails(o, findCapturedPaymentId(o)))
                 .toList();
         return ResponseEntity.ok(ApiEnvelope.ok("Registration payments retrieved", list));
+    }
+
+    private String findCapturedPaymentId(PaymentOrder order) {
+        return txRepo.findByRegistrationIdOrderByCreatedAtDesc(order.getRegistrationId()).stream()
+                .filter(tx -> tx.getPaymentOrderId().equals(order.getId()) && "CAPTURED".equals(tx.getStatus()))
+                .findFirst()
+                .map(PaymentTransaction::getRazorpayPaymentId)
+                .orElse(null);
+    }
+
+    private boolean hasRole(Authentication auth, String role) {
+        return auth != null && auth.getAuthorities().stream()
+                .anyMatch(a -> role.equals(a.getAuthority()));
     }
 }

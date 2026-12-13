@@ -1,6 +1,8 @@
 package com.hacktrack.payment.dto;
 
+import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 public final class PaymentTicketDtos {
@@ -38,6 +40,28 @@ public final class PaymentTicketDtos {
         String currency,
         String status,
         Instant createdAt
+    ) {}
+
+    public record TeamMemberSummary(
+        UUID studentId,
+        String name,
+        String email,
+        String role
+    ) {}
+
+    public record RegistrationPaymentSummaryResponse(
+        UUID registrationId,
+        UUID hackathonId,
+        String hackathonTitle,
+        UUID teamId,
+        String teamName,
+        String registrationStatus,
+        BigDecimal registrationFee,
+        String currency,
+        boolean teamLeader,
+        boolean alreadyPaid,
+        String confirmedPaymentRef,
+        List<TeamMemberSummary> members
     ) {}
 
     public record StudentTicketResponse(

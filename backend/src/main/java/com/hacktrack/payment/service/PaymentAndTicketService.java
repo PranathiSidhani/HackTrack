@@ -4,10 +4,8 @@ import com.hacktrack.payment.dto.PaymentTicketDtos.*;
 import com.hacktrack.payment.entity.*;
 import com.hacktrack.payment.repository.*;
 import com.hacktrack.payment.util.PaymentCryptoUtil;
-import com.razorpay.Order;
-import com.razorpay.RazorpayClient;
-import org.json.JSONObject;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,6 +26,7 @@ public class PaymentAndTicketService {
     private final QrTicketRepository ticketRepo;
     private final TicketValidationLogRepository validationLogRepo;
     private final HackTrackLookupRepository lookupRepo;
+    private final RazorpayGatewayClient razorpayGateway;
     private final ObjectMapper objectMapper;
 
     @Value("${razorpay.key.id}")
@@ -49,6 +48,7 @@ public class PaymentAndTicketService {
             QrTicketRepository ticketRepo,
             TicketValidationLogRepository validationLogRepo,
             HackTrackLookupRepository lookupRepo,
+            RazorpayGatewayClient razorpayGateway,
             ObjectMapper objectMapper) {
         this.orderRepo = orderRepo;
         this.txRepo = txRepo;
@@ -56,11 +56,54 @@ public class PaymentAndTicketService {
         this.ticketRepo = ticketRepo;
         this.validationLogRepo = validationLogRepo;
         this.lookupRepo = lookupRepo;
+        this.razorpayGateway = razorpayGateway;
         this.objectMapper = objectMapper;
+    }
+
+    @Transactional(readOnly = true)
+    public RegistrationPaymentSummaryResponse getRegistrationPaymentSummary(UUID registrationId, UUID studentId, boolean isAdmin) {
+        var ctx = lookupRepo.findRegistrationContext(registrationId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Registration not found"));
+
+        if (!isAdmin && !lookupRepo.isStudentInRegistrationTeam(registrationId, studentId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Not authorized to view this registration");
+        }
+
+        var members = lookupRepo.findTeamMembers(ctx.teamId()).stream()
+                .map(m -> new TeamMemberSummary(m.studentId(), m.fullName(), m.email(), m.memberRole()))
+                .toList();
+
+        var paidOrder = orderRepo.findFirstByRegistrationIdAndStatus(registrationId, "PAID");
+        String confirmedPaymentRef = paidOrder.map(o ->
+                txRepo.findByRegistrationIdOrderByCreatedAtDesc(registrationId).stream()
+                        .filter(tx -> "CAPTURED".equals(tx.getStatus()))
+                        .findFirst()
+                        .map(PaymentTransaction::getRazorpayPaymentId)
+                        .orElse(o.getRazorpayOrderId())
+        ).orElse(null);
+
+        return new RegistrationPaymentSummaryResponse(
+                ctx.registrationId(),
+                ctx.hackathonId(),
+                ctx.hackathonTitle(),
+                ctx.teamId(),
+                ctx.teamName(),
+                ctx.registrationStatus(),
+                ctx.registrationFee(),
+                ctx.currency(),
+                ctx.leaderStudentId().equals(studentId),
+                paidOrder.isPresent() || "CONFIRMED".equals(ctx.registrationStatus()),
+                confirmedPaymentRef,
+                members
+        );
     }
 
     @Transactional
     public CreateOrderResponse createOrder(UUID registrationId, UUID studentId) {
+        if (registrationId == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "registrationId is required");
+        }
+
         var ctx = lookupRepo.findRegistrationContext(registrationId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Registration not found"));
 
@@ -80,24 +123,16 @@ public class PaymentAndTicketService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No payment required for a free hackathon");
         }
 
-        String currency = ctx.currency();
+        String currency = ctx.currency().trim().toUpperCase();
         String receipt = "rcpt_" + registrationId.toString().substring(0, 8) + "_" + System.currentTimeMillis();
 
         try {
-            RazorpayClient client = new RazorpayClient(razorpayKeyId, razorpayKeySecret);
-            JSONObject req = new JSONObject();
-            req.put("amount", amountPaise);
-            req.put("currency", currency);
-            req.put("receipt", receipt);
-            req.put("notes", new JSONObject().put("registration_id", registrationId.toString()));
-
-            Order rzpOrder = client.orders.create(req);
-            String razorpayOrderId = rzpOrder.get("id");
+            var rzpOrder = razorpayGateway.createOrder(amountPaise, currency, receipt, registrationId.toString());
 
             PaymentOrder saved = orderRepo.save(PaymentOrder.builder()
                     .registrationId(registrationId)
                     .initiatedByStudentId(studentId)
-                    .razorpayOrderId(razorpayOrderId)
+                    .razorpayOrderId(rzpOrder.id())
                     .amountPaise(amountPaise)
                     .currency(currency)
                     .status("CREATED")
@@ -109,11 +144,13 @@ public class PaymentAndTicketService {
             return new CreateOrderResponse(
                     saved.getId(),
                     razorpayKeyId,
-                    razorpayOrderId,
+                    rzpOrder.id(),
                     amountPaise,
                     currency,
                     registrationId
             );
+        } catch (ResponseStatusException e) {
+            throw e;
         } catch (Exception e) {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Failed to create Razorpay order");
         }
@@ -121,15 +158,25 @@ public class PaymentAndTicketService {
 
     @Transactional
     public PaymentDetailsResponse verifyPayment(VerifyPaymentRequest req, UUID studentId) {
-        PaymentOrder order = orderRepo.findByRazorpayOrderId(req.razorpayOrderId())
+        if (req == null || req.razorpayOrderId() == null || req.razorpayPaymentId() == null || req.razorpaySignature() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Missing Razorpay payment verification fields");
+        }
+
+        PaymentOrder order = orderRepo.findByRazorpayOrderIdForUpdate(req.razorpayOrderId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Payment order not found"));
 
         if (!order.getInitiatedByStudentId().equals(studentId)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the initiating team leader can verify this order");
         }
 
+        // Never overwrite an already PAID order even if a subsequent invalid signature arrives
         if ("PAID".equals(order.getStatus())) {
-            return toPaymentDetails(order, req.razorpayPaymentId());
+            String existingPaymentId = txRepo.findByRegistrationIdOrderByCreatedAtDesc(order.getRegistrationId()).stream()
+                    .filter(tx -> "CAPTURED".equals(tx.getStatus()))
+                    .findFirst()
+                    .map(PaymentTransaction::getRazorpayPaymentId)
+                    .orElse(req.razorpayPaymentId());
+            return toPaymentDetails(order, existingPaymentId);
         }
 
         String expectedSig = PaymentCryptoUtil.hmacSha256Hex(
@@ -138,9 +185,25 @@ public class PaymentAndTicketService {
         );
 
         if (!PaymentCryptoUtil.constantTimeEquals(expectedSig, req.razorpaySignature())) {
-            order.setStatus("FAILED");
-            orderRepo.save(order);
+            if (!"PAID".equals(order.getStatus())) {
+                order.setStatus("FAILED");
+                orderRepo.save(order);
+            }
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Payment signature verification failed");
+        }
+
+        // Validate captured payment amount, currency, and order binding from Razorpay
+        RazorpayGatewayClient.GatewayPayment fetchedPayment;
+        try {
+            fetchedPayment = razorpayGateway.fetchPayment(req.razorpayPaymentId());
+        } catch (Exception e) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Unable to fetch payment details from Razorpay");
+        }
+
+        validateAmountCurrencyAndOrder(order, fetchedPayment.orderId(), fetchedPayment.amountPaise(), fetchedPayment.currency());
+
+        if (!"captured".equalsIgnoreCase(fetchedPayment.status()) && !"authorized".equalsIgnoreCase(fetchedPayment.status())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Payment is not captured at Razorpay");
         }
 
         finalizePaidOrder(order, req.razorpayPaymentId(), req.razorpaySignature(), "FRONTEND_VERIFY");
@@ -149,7 +212,7 @@ public class PaymentAndTicketService {
 
     @Transactional
     public void processWebhook(String rawBody, String signature, String eventId) {
-        if (signature == null || eventId == null) {
+        if (signature == null || signature.isBlank() || eventId == null || eventId.isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Missing webhook verification headers");
         }
 
@@ -167,42 +230,75 @@ public class PaymentAndTicketService {
         JsonNode paymentEntity = root.path("payload").path("payment").path("entity");
         String razorpayPaymentId = paymentEntity.path("id").asString("");
         String razorpayOrderId = paymentEntity.path("order_id").asString("");
+        long webhookAmountPaise = paymentEntity.path("amount").asLong(-1L);
+        String webhookCurrency = paymentEntity.path("currency").asString("");
 
-        webhookRepo.save(PaymentWebhookEvent.builder()
-                .eventId(eventId)
-                .eventType(eventType)
-                .razorpayOrderId(razorpayOrderId)
-                .razorpayPaymentId(razorpayPaymentId)
-                .payload(rawBody)
-                .processedAt(Instant.now())
-                .build());
+        try {
+            webhookRepo.saveAndFlush(PaymentWebhookEvent.builder()
+                    .eventId(eventId)
+                    .eventType(eventType)
+                    .razorpayOrderId(razorpayOrderId)
+                    .razorpayPaymentId(razorpayPaymentId)
+                    .payload(rawBody)
+                    .processedAt(Instant.now())
+                    .build());
+        } catch (DataIntegrityViolationException duplicateConcurrentEvent) {
+            // Another concurrent request already claimed and processed this eventId
+            return;
+        }
 
-        PaymentOrder order = orderRepo.findByRazorpayOrderId(razorpayOrderId).orElse(null);
-        if (order == null) return;
+        PaymentOrder order = orderRepo.findByRazorpayOrderIdForUpdate(razorpayOrderId).orElse(null);
+        if (order == null) {
+            return;
+        }
 
-        if ("payment.captured".equals(eventType) && !"PAID".equals(order.getStatus())) {
-            finalizePaidOrder(order, razorpayPaymentId, null, "WEBHOOK");
-        } else if ("payment.failed".equals(eventType) && !"PAID".equals(order.getStatus())) {
-            order.setStatus("FAILED");
-            orderRepo.save(order);
+        if ("payment.captured".equals(eventType)) {
+            validateAmountCurrencyAndOrder(order, razorpayOrderId, webhookAmountPaise, webhookCurrency);
+            if (!"PAID".equals(order.getStatus())) {
+                finalizePaidOrder(order, razorpayPaymentId, null, "WEBHOOK");
+            }
+        } else if ("payment.failed".equals(eventType)) {
+            if (!"PAID".equals(order.getStatus())) {
+                order.setStatus("FAILED");
+                orderRepo.save(order);
+            }
+        }
+    }
+
+    private void validateAmountCurrencyAndOrder(PaymentOrder order, String actualOrderId, long actualAmountPaise, String actualCurrency) {
+        if (actualOrderId != null && !actualOrderId.isBlank() && !order.getRazorpayOrderId().equals(actualOrderId)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Payment order ID mismatch");
+        }
+        if (actualAmountPaise != order.getAmountPaise()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Captured payment amount does not match order amount");
+        }
+        String expectedCurrency = order.getCurrency().trim().toUpperCase();
+        String receivedCurrency = actualCurrency == null ? "" : actualCurrency.trim().toUpperCase();
+        if (!expectedCurrency.equals(receivedCurrency)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Captured payment currency does not match order currency");
         }
     }
 
     private void finalizePaidOrder(PaymentOrder order, String razorpayPaymentId, String signature, String source) {
-        PaymentTransaction tx = txRepo.findByRazorpayPaymentId(razorpayPaymentId).orElseGet(() ->
-                txRepo.save(PaymentTransaction.builder()
+        PaymentTransaction tx = txRepo.findByRazorpayPaymentId(razorpayPaymentId).orElseGet(() -> {
+            try {
+                return txRepo.saveAndFlush(PaymentTransaction.builder()
                         .paymentOrderId(order.getId())
                         .registrationId(order.getRegistrationId())
                         .razorpayPaymentId(razorpayPaymentId)
                         .razorpayOrderId(order.getRazorpayOrderId())
                         .razorpaySignature(signature)
                         .amountPaise(order.getAmountPaise())
-                        .currency(order.getCurrency())
+                        .currency(order.getCurrency().trim())
                         .status("CAPTURED")
                         .verifiedVia(source)
                         .createdAt(Instant.now())
-                        .build())
-        );
+                        .build());
+            } catch (DataIntegrityViolationException concurrentInsert) {
+                return txRepo.findByRazorpayPaymentId(razorpayPaymentId)
+                        .orElseThrow(() -> concurrentInsert);
+            }
+        });
 
         order.setStatus("PAID");
         orderRepo.save(order);
@@ -256,6 +352,9 @@ public class PaymentAndTicketService {
         }
         if ("CHECKED_IN".equals(existing.getStatus())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Cannot regenerate an already checked-in ticket");
+        }
+        if (!"ACTIVE".equals(existing.getStatus())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Only an active ticket can be regenerated");
         }
 
         existing.setStatus("REVOKED");
