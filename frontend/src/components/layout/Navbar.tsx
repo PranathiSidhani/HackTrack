@@ -1,3 +1,4 @@
+import { useNavigate } from "react-router-dom";
 import { useState } from "react";
 import {
   Bell,
@@ -8,6 +9,7 @@ import {
   Settings,
 } from "lucide-react";
 
+import { useAuth } from "../../context/useAuth";
 import ThemeToggle from "../common/ThemeToggle";
 import "./Navbar.css";
 
@@ -17,6 +19,8 @@ interface NavbarProps {
 }
 
 function Navbar({ title, onMenuClick }: NavbarProps) {
+  const navigate = useNavigate();
+  const { user, logout, signingOut } = useAuth();
   const [profileOpen, setProfileOpen] = useState(false);
 
   return (
@@ -51,11 +55,11 @@ function Navbar({ title, onMenuClick }: NavbarProps) {
             onClick={() => setProfileOpen(!profileOpen)}
             aria-expanded={profileOpen}
           >
-            <div className="navbar-avatar">U</div>
+            <div className="navbar-avatar">{user?.fullName.charAt(0).toUpperCase()}</div>
 
             <div className="navbar-user-info">
-              <span className="navbar-user-name">User Name</span>
-              <span className="navbar-user-role">Account</span>
+              <span className="navbar-user-name">{user?.fullName}</span>
+              <span className="navbar-user-role">{user && user.role.charAt(0).toUpperCase() + user.role.slice(1)}</span>
             </div>
 
             <ChevronDown size={16} />
@@ -63,7 +67,10 @@ function Navbar({ title, onMenuClick }: NavbarProps) {
 
           {profileOpen && (
             <div className="navbar-profile-menu">
-              <button onClick={() => setProfileOpen(false)}>
+              <button onClick={() => {
+                setProfileOpen(false);
+                if (user?.role === "student" || user?.role === "college") navigate("/" + user.role + "/profile");
+              }}>
                 <UserRound size={16} />
                 My Profile
               </button>
@@ -75,10 +82,11 @@ function Navbar({ title, onMenuClick }: NavbarProps) {
 
               <button
                 className="logout-menu-item"
-                onClick={() => setProfileOpen(false)}
+                disabled={signingOut}
+                onClick={logout}
               >
                 <LogOut size={16} />
-                Sign Out
+                {signingOut ? "Signing out…" : "Sign Out"}
               </button>
             </div>
           )}
