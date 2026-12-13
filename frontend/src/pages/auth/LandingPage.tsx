@@ -99,9 +99,15 @@ function LandingPage() {
 
         <div className="landing-header-actions">
           <ThemeToggle />
+
+          <Link to="/organizer/dashboard" className="landing-signin">
+            Organizer Portal
+          </Link>
+
           <Link to="/login" className="landing-signin">
             Sign In
           </Link>
+
           <Link to="/login" className="landing-nav-cta">
             Get Started <ArrowRight size={16} />
           </Link>
@@ -156,6 +162,7 @@ function LandingPage() {
                   </div>
                   <span>HackTrack</span>
                 </div>
+
                 <div className="preview-window-dots">
                   <i />
                   <i />
@@ -179,11 +186,13 @@ function LandingPage() {
                     <span>Registrations</span>
                     <strong>03</strong>
                   </div>
+
                   <div className="preview-stat">
                     <Users size={18} />
                     <span>Team Members</span>
                     <strong>04</strong>
                   </div>
+
                   <div className="preview-stat">
                     <Trophy size={18} />
                     <span>Achievements</span>
@@ -201,10 +210,12 @@ function LandingPage() {
                     <div className="event-icon">
                       <Code2 size={19} />
                     </div>
+
                     <div className="event-details">
                       <strong>Innovation Challenge</strong>
                       <span>Team registration confirmed</span>
                     </div>
+
                     <CheckCircle2 size={19} className="event-check" />
                   </div>
 
@@ -213,6 +224,7 @@ function LandingPage() {
                       <span>Participation progress</span>
                       <strong>75%</strong>
                     </div>
+
                     <div className="progress-track">
                       <div className="progress-fill" />
                     </div>
@@ -251,6 +263,7 @@ function LandingPage() {
         {/* Platform introduction */}
         <section className="landing-intro">
           <p>BUILT FOR THE ENTIRE HACKATHON ECOSYSTEM</p>
+
           <div className="intro-roles">
             <span>
               <Users size={17} /> Students

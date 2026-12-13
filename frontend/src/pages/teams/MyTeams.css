@@ -1,0 +1,266 @@
+
+.my-teams-page {
+  width: 100%;
+  max-width: 1500px;
+  margin: 0 auto;
+}
+
+.my-teams-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 28px;
+}
+
+.my-teams-eyebrow {
+  color: var(--color-accent);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+}
+
+.my-teams-heading h1 {
+  margin: 9px 0;
+  font-size: clamp(26px, 3vw, 34px);
+  font-weight: 800;
+  letter-spacing: -1px;
+  color: var(--text-primary);
+}
+
+.my-teams-heading p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.create-team-button,
+.create-team-submit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 18px;
+  color: #fff;
+  background: var(--color-primary);
+  border: none;
+  border-radius: 9px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 700;
+  transition: opacity 0.2s ease;
+}
+
+.create-team-button:hover,
+.create-team-submit:hover {
+  opacity: 0.88;
+}
+
+.create-team-form {
+  max-width: 650px;
+  margin-bottom: 28px;
+  padding: 24px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+}
+
+.create-team-form h2 {
+  margin: 0 0 8px;
+  color: var(--text-primary);
+  font-size: 20px;
+}
+
+.create-team-form > p {
+  margin: 0 0 22px;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.team-form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.team-form-field label {
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.team-form-field input,
+.team-form-field select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px 13px;
+  color: var(--text-primary);
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  outline: none;
+  font: inherit;
+  font-size: 14px;
+}
+
+.team-form-field input:focus,
+.team-form-field select:focus {
+  border-color: var(--color-accent);
+}
+
+.team-form-field small {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.create-team-submit {
+  min-width: 140px;
+}
+
+.create-team-submit:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.team-feedback {
+  margin-bottom: 18px;
+  padding: 12px 15px;
+  color: var(--text-primary);
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.my-teams-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 20px;
+}
+
+.my-team-card {
+  padding: 22px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.my-team-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--color-primary);
+}
+
+.my-team-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  margin-bottom: 16px;
+  color: var(--color-accent);
+  background: var(--bg-primary);
+  border-radius: 12px;
+}
+
+.my-team-card h3 {
+  margin: 0 0 16px;
+  color: var(--text-primary);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.my-team-card p {
+  margin: 9px 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.my-team-card p span {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.my-teams-message {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 260px;
+  padding: 30px;
+  text-align: center;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  color: var(--text-secondary);
+}
+
+.my-teams-message h3 {
+  margin: 14px 0 6px;
+  color: var(--text-primary);
+  font-size: 18px;
+}
+
+.my-teams-message p {
+  margin: 5px 0;
+  font-size: 14px;
+}
+
+.my-teams-message button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 10px 16px;
+  color: #fff;
+  background: var(--color-primary);
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.my-teams-message button:hover {
+  opacity: 0.9;
+}
+
+@media (max-width: 600px) {
+  .my-teams-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .my-teams-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .create-team-form {
+    padding: 18px;
+  }
+}
+
+.view-team-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 14px;
+  padding: 11px 16px;
+  border: 1px solid var(--color-accent);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-accent);
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.view-team-button:hover {
+  background: var(--color-accent);
+  color: white;
+}

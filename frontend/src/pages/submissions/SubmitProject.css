@@ -1,0 +1,330 @@
+
+.submit-project-page {
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 28px 24px 48px;
+  color: var(--text-primary);
+}
+
+.submission-back-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 28px;
+  padding: 10px 15px;
+  border: 1px solid var(--border-color);
+  border-radius: 9px;
+  background: var(--bg-card);
+  color: var(--text-primary);
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 500;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.submission-back-button:hover {
+  border-color: var(--color-accent);
+}
+
+.submission-heading {
+  margin-bottom: 30px;
+}
+
+.submission-heading > span {
+  color: var(--color-accent);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1.8px;
+}
+
+.submission-heading h1 {
+  margin: 10px 0;
+  font-size: clamp(26px, 4vw, 34px);
+  font-weight: 750;
+  letter-spacing: -0.7px;
+}
+
+.submission-heading p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.submission-form {
+  display: flex;
+  flex-direction: column;
+  gap: 23px;
+  padding: 30px;
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  background: var(--bg-card);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.06);
+}
+
+.submission-field {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.submission-field label {
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.submission-field input,
+.submission-field select,
+.submission-field textarea {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--border-color);
+  border-radius: 9px;
+  outline: none;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 14px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.submission-field input:focus,
+.submission-field select:focus,
+.submission-field textarea:focus {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+}
+
+.submission-field input::placeholder,
+.submission-field textarea::placeholder {
+  color: var(--text-secondary);
+  opacity: 0.75;
+}
+
+.submission-field textarea {
+  resize: vertical;
+  min-height: 125px;
+  line-height: 1.6;
+}
+
+.submission-field input:disabled,
+.submission-field select:disabled,
+.submission-field textarea:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.submission-deadline {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.submission-status {
+  padding: 13px 15px;
+  border: 1px solid var(--border-color);
+  border-radius: 9px;
+  background: var(--bg-primary);
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.submission-status strong {
+  color: var(--color-accent);
+}
+
+.submission-upload {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 30px 20px;
+  border: 1px dashed var(--color-accent);
+  border-radius: 12px;
+  background: var(--bg-primary);
+  text-align: center;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.submission-upload:hover {
+  border-color: var(--color-accent);
+}
+
+.submission-upload svg {
+  color: var(--color-accent);
+}
+
+.submission-upload p {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.submission-upload span {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.submission-upload input {
+  max-width: 100%;
+  border: none;
+  background: transparent;
+  padding: 8px;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.submission-file-name {
+  margin: 7px 0 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.submission-attached-file {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 14px;
+  margin-top: 9px;
+  border: 1px solid var(--border-color);
+  border-radius: 9px;
+  background: var(--bg-primary);
+}
+
+.submission-download-button {
+  padding: 8px 13px;
+  border: 1px solid var(--color-accent);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--color-accent);
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.submission-download-button:hover {
+  background: var(--color-accent);
+  color: white;
+}
+
+.submission-message {
+  margin: 0;
+  color: var(--color-accent);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.submission-notice {
+  padding: 26px;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  text-align: center;
+  line-height: 1.6;
+}
+
+.submission-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-top: 10px;
+}
+
+.submission-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 42px;
+  padding: 11px 19px;
+  border: none;
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: opacity 0.2s ease, transform 0.2s ease,
+    background 0.2s ease;
+}
+
+.submission-actions button:hover:not(:disabled) {
+  transform: translateY(-2px);
+}
+
+.submission-actions button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.submission-save-button {
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color) !important;
+}
+
+.submission-save-button:hover:not(:disabled) {
+  border-color: var(--color-accent) !important;
+}
+
+.submission-submit-button {
+  background: var(--color-accent);
+  color: white;
+}
+
+.submission-submit-button:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+.submission-locked-message {
+  margin: 0;
+  padding: 13px 15px;
+  border: 1px solid var(--border-color);
+  border-radius: 9px;
+  background: var(--bg-primary);
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+@media (max-width: 650px) {
+  .submit-project-page {
+    padding: 18px 15px 35px;
+  }
+
+  .submission-back-button {
+    margin-bottom: 22px;
+  }
+
+  .submission-form {
+    gap: 19px;
+    padding: 19px;
+  }
+
+  .submission-heading h1 {
+    font-size: 25px;
+  }
+
+  .submission-actions {
+    flex-direction: column;
+  }
+
+  .submission-actions button {
+    width: 100%;
+  }
+
+  .submission-attached-file {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .submission-download-button {
+    width: 100%;
+  }
+}
