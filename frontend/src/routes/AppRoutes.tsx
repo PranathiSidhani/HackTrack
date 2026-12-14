@@ -123,10 +123,12 @@ function AppRoutes() {
       {/* Public hackathon discovery */}
       <Route path="/hackathons" element={<HackathonDiscovery />} />
       <Route path="/hackathons/:id" element={<HackathonDetails />} />
-      <Route
-        path="/hackathons/:id/register"
-        element={<RegisterForHackathon />}
-      />
+      <Route element={<ProtectedRoute allowedRoles={["student"]} />}>
+        <Route
+          path="/hackathons/:id/register"
+          element={<RegisterForHackathon />}
+        />
+      </Route>
 
       {/* Organizer routes */}
       <Route element={<ProtectedRoute allowedRoles={["organizer"]} />}>

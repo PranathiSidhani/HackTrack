@@ -16,6 +16,7 @@ import com.hacktrack.teams.repository.TeamRepository;
 
 import lombok.RequiredArgsConstructor;
 
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,7 +34,7 @@ public class RegistrationService {
     private final TeamRepository teamRepository;
     private final TeamMemberRepository memberRepository;
 
-    // Register a team
+    // Register a team - team leader only
     public Registration registerTeam(
             UUID hackathonId,
             UUID teamId,
@@ -76,12 +77,18 @@ public class RegistrationService {
             );
         }
 
+        if (!team.getLeaderStudentId().equals(studentId)) {
+            throw new AccessDeniedException(
+                    "Only the team leader can register this team"
+            );
+        }
+
         List<TeamMember> members = memberRepository.findByTeamId(teamId);
 
         if (members.stream().noneMatch(
                 member -> member.getStudentId().equals(studentId))) {
-            throw new SecurityException(
-                    "Only a team member can submit registration"
+            throw new AccessDeniedException(
+                    "Team leader must be a member of the team"
             );
         }
 
@@ -125,21 +132,27 @@ public class RegistrationService {
         return registrationRepository.save(registration);
     }
 
-    // Get registrations for a hackathon
+    // Get registrations for a hackathon - owner only
     @Transactional(readOnly = true)
     public List<Registration> getHackathonRegistrations(
-            UUID hackathonId) {
+            UUID hackathonId,
+            UUID authenticatedUserId) {
 
-        if (!hackathonRepository.existsById(hackathonId)) {
-            throw new IllegalArgumentException(
-                    "Hackathon not found"
+        Hackathon hackathon = hackathonRepository.findById(hackathonId)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Hackathon not found"
+                ));
+
+        if (!hackathon.getCreatedBy().equals(authenticatedUserId)) {
+            throw new AccessDeniedException(
+                    "You are not authorized to view these registrations"
             );
         }
 
         return registrationRepository.findByHackathonId(hackathonId);
     }
 
-    // Get all registrations belonging to a student's teams
+    // Get registrations belonging to a student's teams
     @Transactional(readOnly = true)
     public List<Registration> getStudentRegistrations(
             UUID studentId) {
@@ -156,10 +169,29 @@ public class RegistrationService {
                 .toList();
     }
 
-    // Get registrations for a team
+    // Get registrations for a team - team members only
     @Transactional(readOnly = true)
     public List<Registration> getTeamRegistrations(
-            UUID teamId) {
+            UUID teamId,
+            UUID studentId) {
+
+        if (!teamRepository.existsById(teamId)) {
+            throw new IllegalArgumentException(
+                    "Team not found"
+            );
+        }
+
+        boolean isMember = memberRepository.findByTeamId(teamId)
+                .stream()
+                .anyMatch(member ->
+                        member.getStudentId().equals(studentId)
+                );
+
+        if (!isMember) {
+            throw new AccessDeniedException(
+                    "You are not a member of this team"
+            );
+        }
 
         return registrationRepository.findByTeamId(teamId);
     }

@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, Navigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, Users, ArrowLeft, CheckCircle2 } from "lucide-react";
 
+import { useAuth } from "../../context/useAuth";
 import { getHackathonById } from "../../services/hackathonService";
 import { getStudentTeams } from "../../services/teamService";
 import {
@@ -12,17 +13,17 @@ import {
 
 import "./RegisterForHackathon.css";
 
-interface RegisterForHackathonProps {
-  studentId?: string;
-}
-
-function RegisterForHackathon({ studentId }: RegisterForHackathonProps) {
+function RegisterForHackathon() {
+  const { user } = useAuth();
   const { id: hackathonId } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
   const [selectedTeam, setSelectedTeam] = useState("");
   const [message, setMessage] = useState("");
+
+  const studentId = user?.studentId ?? undefined;
+  const isStudent = user?.role === "student";
 
   const {
     data: hackathon,
@@ -34,18 +35,25 @@ function RegisterForHackathon({ studentId }: RegisterForHackathonProps) {
     enabled: Boolean(hackathonId),
   });
 
-  const { data: teams = [], isLoading: teamsLoading } = useQuery({
+  const {
+    data: teams = [],
+    isLoading: teamsLoading,
+    isError: teamsError,
+  } = useQuery({
     queryKey: ["student-teams", studentId],
     queryFn: () => getStudentTeams(studentId!),
-    enabled: Boolean(studentId),
+    enabled: Boolean(studentId) && isStudent,
   });
 
-  const { data: registrations = [], isLoading: registrationsLoading } =
-    useQuery({
-      queryKey: ["student-registrations", studentId],
-      queryFn: () => getStudentRegistrations(studentId!),
-      enabled: Boolean(studentId),
-    });
+  const {
+    data: registrations = [],
+    isLoading: registrationsLoading,
+    isError: registrationsError,
+  } = useQuery({
+    queryKey: ["student-registrations", studentId],
+    queryFn: () => getStudentRegistrations(studentId!),
+    enabled: Boolean(studentId) && isStudent,
+  });
 
   const eligibleTeams = teams.filter(
     (team) => team.hackathonId === hackathonId,
@@ -108,6 +116,22 @@ function RegisterForHackathon({ studentId }: RegisterForHackathonProps) {
     registrationMutation.mutate();
   };
 
+  if (!user) {
+    return <Navigate to="/login?portal=student" replace />;
+  }
+
+  if (!isStudent) {
+    return (
+      <div className="registration-page-message">
+        <h2>Student access required</h2>
+        <p>Only student accounts can register for hackathons.</p>
+        <button type="button" onClick={() => navigate("/dashboard")}>
+          Go to Dashboard
+        </button>
+      </div>
+    );
+  }
+
   if (hackathonLoading) {
     return (
       <div className="registration-page-message">
@@ -128,13 +152,10 @@ function RegisterForHackathon({ studentId }: RegisterForHackathonProps) {
     return (
       <div className="registration-page-message">
         <Users size={32} />
-        <h2>Student profile not connected</h2>
-        <p>
-          Your account information will be available after authentication is
-          integrated.
-        </p>
-        <button type="button" onClick={() => navigate(-1)}>
-          Go Back
+        <h2>Student profile incomplete</h2>
+        <p>Your student profile is not linked to your account.</p>
+        <button type="button" onClick={() => navigate("/student/profile")}>
+          Complete Profile
         </button>
       </div>
     );
@@ -183,6 +204,11 @@ function RegisterForHackathon({ studentId }: RegisterForHackathonProps) {
 
               {teamsLoading || registrationsLoading ? (
                 <p>Loading your teams...</p>
+              ) : teamsError || registrationsError ? (
+                <div className="registration-feedback" role="alert">
+                  Unable to load your teams or registrations. Please refresh and
+                  try again.
+                </div>
               ) : availableTeams.length === 0 ? (
                 <div className="registration-no-teams">
                   <Users size={25} />
