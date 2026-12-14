@@ -100,7 +100,7 @@ function LandingPage() {
         <div className="landing-header-actions">
           <ThemeToggle />
 
-          <Link to="/organizer/dashboard" className="landing-signin">
+          <Link to="/login?portal=organizer" className="landing-signin">
             Organizer Portal
           </Link>
 

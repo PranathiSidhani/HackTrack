@@ -6,13 +6,14 @@ import CollegeRequest from "../pages/auth/CollegeRequest";
 import StudentProfile from "../pages/StudentProfile";
 import CollegeProfile from "../pages/CollegeProfile";
 import RecoveryPage from "../pages/auth/RecoveryPage";
-import AuthPage from "../pages/auth/AuthPage";
+import LoginRoute from "./LoginRoute";
 import RoleRedirect from "./RoleRedirect";
 import LandingPage from "../pages/auth/LandingPage";
 import CollegeDashboard, { CollegeDirectory } from "../pages/CollegeDashboard";
 import DashboardHome from "../pages/DashboardHome";
 import DashboardLayout from "../layouts/DashboardLayout";
 import ProtectedRoute from "./ProtectedRoute";
+import AuthPage from "../pages/auth/AuthPage";
 
 import HackathonDiscovery from "../pages/hackathons/HackathonDiscovery";
 import HackathonDetails from "../pages/hackathons/HackathonDetails";
@@ -32,7 +33,7 @@ function AppRoutes() {
       <Route path="/" element={<LandingPage />} />
 
       {/* Authentication routes */}
-      <Route path="/login" element={<AuthPage key="login" />} />
+      <Route path="/login" element={<LoginRoute />} />
       <Route path="/register" element={<AuthPage key="register" signup />} />
       <Route path="/forgot-password" element={<RecoveryPage key="forgot" />} />
       <Route
