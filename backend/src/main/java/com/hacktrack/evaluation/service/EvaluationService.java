@@ -3,6 +3,7 @@ package com.hacktrack.evaluation.service;
 
 import com.hacktrack.evaluation.entity.*;
 import com.hacktrack.evaluation.repository.*;
+import com.hacktrack.evaluation.dto.EvaluationAggregationResponse;
 import com.hacktrack.jury.entity.JuryAssignment;
 import com.hacktrack.jury.repository.JuryAssignmentRepository;
 
@@ -155,5 +156,92 @@ public class EvaluationService {
     public List<EvaluationScore> getEvaluationScores(
             UUID evaluationId) {
         return scoreRepository.findByEvaluationId(evaluationId);
+    }
+
+    @Transactional(readOnly = true)
+    public EvaluationAggregationResponse aggregateSubmissionEvaluations(
+            UUID submissionId,
+            UUID frameworkId) {
+
+        EvaluationFramework framework =
+                frameworkRepository.findById(frameworkId)
+                        .orElseThrow(() ->
+                                new IllegalArgumentException(
+                                        "Framework not found"));
+
+        List<Evaluation> evaluations =
+                evaluationRepository
+                        .findBySubmissionIdAndFrameworkIdAndEvaluationStatusIgnoreCase(
+                                submissionId,
+                                frameworkId,
+                                "SUBMITTED");
+
+        if (evaluations.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "No submitted evaluations found");
+        }
+
+        List<Double> scores = new ArrayList<>();
+
+        for (Evaluation evaluation : evaluations) {
+            if (evaluation.getTotalScore() == null) {
+                throw new IllegalArgumentException(
+                        "A submitted evaluation has no total score");
+            }
+
+            scores.add(evaluation.getTotalScore());
+        }
+
+        String aggregationMethod =
+                framework.getAggregationMethod()
+                        .trim()
+                        .toUpperCase(Locale.ROOT);
+
+        double aggregatedScore;
+
+        switch (aggregationMethod) {
+
+            case "AVERAGE":
+                aggregatedScore = scores.stream()
+                        .mapToDouble(Double::doubleValue)
+                        .average()
+                        .orElseThrow();
+                break;
+
+            case "MEDIAN":
+                Collections.sort(scores);
+
+                int middle = scores.size() / 2;
+
+                if (scores.size() % 2 == 0) {
+                    aggregatedScore =
+                            (scores.get(middle - 1)
+                                    + scores.get(middle)) / 2.0;
+                } else {
+                    aggregatedScore = scores.get(middle);
+                }
+                break;
+
+            case "HIGHEST":
+                aggregatedScore = Collections.max(scores);
+                break;
+
+            case "LOWEST":
+                aggregatedScore = Collections.min(scores);
+                break;
+
+            default:
+                throw new IllegalArgumentException(
+                        "Unsupported aggregation method: "
+                                + aggregationMethod);
+        }
+
+        return new EvaluationAggregationResponse(
+                submissionId,
+                frameworkId,
+                aggregationMethod,
+                scores.size(),
+                aggregatedScore
+        );
     }
 }

@@ -21,6 +21,8 @@ public class ResultsController {
         this.resultsService = resultsService;
     }
 
+    // Organizer endpoints
+
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public HackathonResult createResult(
@@ -40,11 +42,25 @@ public class ResultsController {
         return resultsService.getRoundRankings(roundId);
     }
 
+    @PostMapping("/calculate/{frameworkId}")
+    public List<HackathonResult> calculateRankings(
+            @PathVariable UUID frameworkId) {
+        return resultsService.calculateRankings(frameworkId);
+    }
+
+    @PatchMapping("/{resultId}/approve")
+    public HackathonResult approveResult(
+            @PathVariable UUID resultId) {
+        return resultsService.approveResult(resultId);
+    }
+
     @PatchMapping("/{resultId}/publish")
     public HackathonResult publishResult(
             @PathVariable UUID resultId) {
         return resultsService.publishResult(resultId);
     }
+
+    // Award endpoints
 
     @PostMapping("/awards")
     @ResponseStatus(HttpStatus.CREATED)
@@ -56,5 +72,25 @@ public class ResultsController {
     public List<Award> getHackathonAwards(
             @PathVariable UUID hackathonId) {
         return resultsService.getHackathonAwards(hackathonId);
+    }
+
+    // Participant endpoints: published results only
+
+    @GetMapping("/published/hackathon/{hackathonId}")
+    public List<HackathonResult> getPublishedHackathonResults(
+            @PathVariable UUID hackathonId) {
+        return resultsService.getPublishedHackathonResults(hackathonId);
+    }
+
+    @GetMapping("/published/round/{roundId}/rankings")
+    public List<HackathonResult> getPublishedRoundRankings(
+            @PathVariable UUID roundId) {
+        return resultsService.getPublishedRoundRankings(roundId);
+    }
+
+    @GetMapping("/published/team/{teamId}")
+    public List<HackathonResult> getPublishedTeamResults(
+            @PathVariable UUID teamId) {
+        return resultsService.getPublishedTeamResults(teamId);
     }
 }

@@ -3,6 +3,7 @@ package com.hacktrack.evaluation.controller;
 
 import com.hacktrack.evaluation.entity.Evaluation;
 import com.hacktrack.evaluation.entity.EvaluationScore;
+import com.hacktrack.evaluation.dto.EvaluationAggregationResponse;
 import com.hacktrack.evaluation.service.EvaluationService;
 
 import org.springframework.http.HttpStatus;
@@ -49,5 +50,15 @@ public class EvaluationController {
     public List<EvaluationScore> getEvaluationScores(
             @PathVariable UUID evaluationId) {
         return evaluationService.getEvaluationScores(evaluationId);
+    }
+
+    @GetMapping("/submission/{submissionId}/aggregate")
+    public EvaluationAggregationResponse aggregateSubmissionEvaluations(
+            @PathVariable UUID submissionId,
+            @RequestParam UUID frameworkId) {
+
+        return evaluationService.aggregateSubmissionEvaluations(
+                submissionId,
+                frameworkId);
     }
 }

@@ -18,4 +18,9 @@ public interface EvaluationRepository
 
     boolean existsByJuryAssignmentIdAndSubmissionId(
             UUID juryAssignmentId, UUID submissionId);
+
+    List<Evaluation> findBySubmissionIdAndFrameworkIdAndEvaluationStatusIgnoreCase(
+            UUID submissionId,
+            UUID frameworkId,
+            String evaluationStatus);
 }

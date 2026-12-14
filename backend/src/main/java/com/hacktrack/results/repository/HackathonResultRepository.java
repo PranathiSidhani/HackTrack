@@ -11,6 +11,7 @@ import java.util.UUID;
 public interface HackathonResultRepository
         extends JpaRepository<HackathonResult, UUID> {
 
+    // All results - for organizer review
     List<HackathonResult> findByHackathonId(UUID hackathonId);
 
     List<HackathonResult> findByRoundIdOrderByFinalRankAsc(
@@ -20,4 +21,14 @@ public interface HackathonResultRepository
 
     Optional<HackathonResult> findByHackathonIdAndTeamIdAndRoundId(
             UUID hackathonId, UUID teamId, UUID roundId);
+
+    // Published results only - for participant/student access
+    List<HackathonResult> findByHackathonIdAndQualificationStatusIgnoreCase(
+            UUID hackathonId, String qualificationStatus);
+
+    List<HackathonResult> findByRoundIdAndQualificationStatusIgnoreCaseOrderByFinalRankAsc(
+            UUID roundId, String qualificationStatus);
+
+    List<HackathonResult> findByTeamIdAndQualificationStatusIgnoreCase(
+            UUID teamId, String qualificationStatus);
 }
