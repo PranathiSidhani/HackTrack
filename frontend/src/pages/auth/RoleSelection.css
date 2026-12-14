@@ -1,0 +1,150 @@
+
+.role-screen {
+  min-height: 100dvh;
+  padding: 22px clamp(16px, 5vw, 80px) 48px;
+  background:
+    radial-gradient(ellipse at 50% 0, #2563eb18, transparent 64%),
+    var(--bg-primary);
+  color: var(--text-primary);
+}
+
+.role-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.role-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 21px;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.role-logo span {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  background: var(--color-primary);
+  color: white;
+}
+
+.role-content {
+  max-width: 850px;
+  margin: clamp(45px, 9vh, 100px) auto 0;
+}
+
+.role-heading {
+  margin-bottom: 35px;
+  text-align: center;
+}
+
+.role-eyebrow {
+  color: var(--color-accent);
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 1.5px;
+}
+
+.role-heading h1 {
+  margin: 14px 0;
+  font-size: clamp(27px, 4vw, 38px);
+  font-weight: 800;
+  letter-spacing: -1px;
+}
+
+.role-heading p {
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.role-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px;
+}
+
+.role-card {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 20px;
+  border: 1px solid var(--border-color);
+  border-radius: 13px;
+  background: var(--bg-card);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.2s ease, transform 0.2s ease;
+}
+
+.role-card:hover {
+  border-color: var(--color-accent);
+  transform: translateY(-3px);
+}
+
+.role-icon {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  background: rgba(37, 99, 235, 0.12);
+  color: var(--color-accent);
+}
+
+.role-card-content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.role-card-content strong {
+  font-size: 14px;
+}
+
+.role-card-content small {
+  color: var(--text-secondary);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.role-arrow {
+  flex-shrink: 0;
+  color: var(--text-secondary);
+}
+
+.role-card:hover .role-arrow {
+  color: var(--color-accent);
+}
+
+.role-footer {
+  margin-top: 30px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  text-align: center;
+}
+
+.role-footer a {
+  color: var(--color-accent);
+  font-weight: 650;
+}
+
+@media (max-width: 600px) {
+  .role-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .role-card {
+    padding: 16px;
+  }
+}
