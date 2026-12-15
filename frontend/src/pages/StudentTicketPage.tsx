@@ -1,17 +1,25 @@
 import React, { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
-import { Printer, RefreshCw, ShieldCheck, Info } from "lucide-react";
+import { Printer, RefreshCw, ShieldCheck, Info, AlertCircle } from "lucide-react";
 import { paymentTicketApi, type StudentTicket } from "../services/paymentTicketApi";
 
 export const StudentTicketPage: React.FC = () => {
   const { registrationId } = useParams<{ registrationId: string }>();
   const [ticket, setTicket] = useState<StudentTicket | null>(null);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [regenError, setRegenError] = useState("");
   const [regenerating, setRegenerating] = useState(false);
 
   const loadTicket = () => {
-    if (!registrationId) return;
+    if (!registrationId) {
+      setLoading(false);
+      setError("Registration ID is missing.");
+      return;
+    }
+    setLoading(true);
+    setError("");
     paymentTicketApi
       .getTicketsByRegistration(registrationId)
       .then((list) => setTicket(list[0] || null))
@@ -20,7 +28,8 @@ export const StudentTicketPage: React.FC = () => {
           err?.response?.data?.message ||
             "Ticket unavailable until team payment is confirmed."
         )
-      );
+      )
+      .finally(() => setLoading(false));
   };
 
   useEffect(() => {
@@ -30,19 +39,37 @@ export const StudentTicketPage: React.FC = () => {
   const handleRegenerate = async () => {
     if (!ticket) return;
     setRegenerating(true);
+    setRegenError("");
     try {
       const updated = await paymentTicketApi.regenerateTicket(ticket.id);
       setTicket(updated);
+    } catch (err: any) {
+      setRegenError(
+        err?.response?.data?.message || "Failed to regenerate QR token."
+      );
     } finally {
       setRegenerating(false);
     }
   };
 
+  if (loading) return <div>Loading your individual QR ticket...</div>;
   if (error) return <div className="banner error">{error}</div>;
-  if (!ticket) return <div>Loading your individual QR ticket...</div>;
+  if (!ticket) {
+    return (
+      <div className="banner warning">
+        No individual QR ticket has been issued for this registration yet.
+      </div>
+    );
+  }
 
   return (
     <div className="ticket-page">
+      {regenError && (
+        <div className="banner error no-print">
+          <AlertCircle size={18} /> <span>{regenError}</span>
+        </div>
+      )}
+
       <div className="ticket-card printable-area">
         <div className="ticket-header">
           <ShieldCheck size={22} />
@@ -67,6 +94,12 @@ export const StudentTicketPage: React.FC = () => {
             <strong>Issued At:</strong>{" "}
             {new Date(ticket.createdAt).toLocaleString()}
           </p>
+          {ticket.checkedInAt && (
+            <p>
+              <strong>Checked In At:</strong>{" "}
+              {new Date(ticket.checkedInAt).toLocaleString()}
+            </p>
+          )}
         </div>
 
         <div className="checkin-instructions">

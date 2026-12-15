@@ -7,326 +7,474 @@ import com.hacktrack.payment.entity.*;
 import com.hacktrack.payment.repository.*;
 import com.hacktrack.payment.security.CurrentUserResolver;
 import com.hacktrack.payment.service.PaymentAndTicketService;
+import com.hacktrack.payment.service.PaymentFailureStateService;
 import com.hacktrack.payment.service.RazorpayGatewayClient;
 import com.hacktrack.payment.util.PaymentCryptoUtil;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.Authentication;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.ObjectMapper;
 
+import java.lang.reflect.Method;
 import java.math.BigDecimal;
-import java.time.Instant;
 import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
-@ExtendWith(MockitoExtension.class)
 class PaymentAndTicketModuleTest {
 
-    @Mock private PaymentOrderRepository orderRepo;
-    @Mock private PaymentTransactionRepository txRepo;
-    @Mock private PaymentWebhookEventRepository webhookRepo;
-    @Mock private QrTicketRepository ticketRepo;
-    @Mock private TicketValidationLogRepository validationLogRepo;
-    @Mock private HackTrackLookupRepository lookupRepo;
-    @Mock private RazorpayGatewayClient razorpayGateway;
-    @Mock private CurrentUserResolver currentUserResolver;
-
+    private PaymentOrderRepository orderRepo;
+    private PaymentTransactionRepository txRepo;
+    private PaymentWebhookEventRepository webhookRepo;
+    private QrTicketRepository ticketRepo;
+    private TicketValidationLogRepository validationLogRepo;
+    private HackTrackLookupRepository lookupRepo;
+    private RazorpayGatewayClient razorpayGateway;
+    private PaymentFailureStateService failureStateService;
     private PaymentAndTicketService service;
-    private PaymentController paymentController;
-    private TicketController ticketController;
 
-    private final UUID regId = UUID.randomUUID();
-    private final UUID hackId = UUID.randomUUID();
-    private final UUID teamId = UUID.randomUUID();
-    private final UUID leaderId = UUID.randomUUID();
-    private final UUID memberId = UUID.randomUUID();
-    private final UUID outsiderId = UUID.randomUUID();
-
-    private static final String KEY_ID = "rzp_test_123";
-    private static final String KEY_SECRET = "test_secret_abc";
-    private static final String WEBHOOK_SECRET = "webhook_secret_xyz";
-    private static final String TICKET_SECRET = "ticket_hmac_secret_123";
+    private static final String KEY_SECRET = "test_rzp_key_secret_123";
+    private static final String WEBHOOK_SECRET = "test_rzp_webhook_secret_456";
+    private static final String TICKET_SECRET = "test_ticket_hmac_secret_789";
 
     @BeforeEach
     void setUp() {
-        ObjectMapper mapper = new ObjectMapper();
+        orderRepo = mock(PaymentOrderRepository.class);
+        txRepo = mock(PaymentTransactionRepository.class);
+        webhookRepo = mock(PaymentWebhookEventRepository.class);
+        ticketRepo = mock(QrTicketRepository.class);
+        validationLogRepo = mock(TicketValidationLogRepository.class);
+        lookupRepo = mock(HackTrackLookupRepository.class);
+        razorpayGateway = mock(RazorpayGatewayClient.class);
+        failureStateService = mock(PaymentFailureStateService.class);
+
         service = new PaymentAndTicketService(
-                orderRepo, txRepo, webhookRepo, ticketRepo, validationLogRepo, lookupRepo, razorpayGateway, mapper
+                orderRepo,
+                txRepo,
+                webhookRepo,
+                ticketRepo,
+                validationLogRepo,
+                lookupRepo,
+                razorpayGateway,
+                failureStateService,
+                new ObjectMapper()
         );
-        ReflectionTestUtils.setField(service, "razorpayKeyId", KEY_ID);
+
+        ReflectionTestUtils.setField(service, "razorpayKeyId", "rzp_test_key");
         ReflectionTestUtils.setField(service, "razorpayKeySecret", KEY_SECRET);
         ReflectionTestUtils.setField(service, "razorpayWebhookSecret", WEBHOOK_SECRET);
         ReflectionTestUtils.setField(service, "ticketHmacSecret", TICKET_SECRET);
-
-        paymentController = new PaymentController(service, orderRepo, txRepo, lookupRepo, currentUserResolver);
-        ticketController = new TicketController(ticketRepo, service, currentUserResolver);
-    }
-
-    private HackTrackLookupRepository.RegistrationPaymentContext sampleContext(String status) {
-        return new HackTrackLookupRepository.RegistrationPaymentContext(
-                regId, hackId, "HackTrack 2026", teamId, "Team Alpha", leaderId, status, new BigDecimal("500.00"), "INR"
-        );
-    }
-
-    private Authentication studentAuth(UUID userId) {
-        return new UsernamePasswordAuthenticationToken(
-                userId.toString(), "N/A", List.of(new SimpleGrantedAuthority("ROLE_STUDENT"))
-        );
     }
 
     @Test
-    void createOrder_succeedsForTeamLeader() throws Exception {
-        when(lookupRepo.findRegistrationContext(regId)).thenReturn(Optional.of(sampleContext("PENDING_PAYMENT")));
-        when(orderRepo.findFirstByRegistrationIdAndStatus(regId, "PAID")).thenReturn(Optional.empty());
-        when(razorpayGateway.createOrder(eq(50000L), eq("INR"), anyString(), eq(regId.toString())))
-                .thenReturn(new RazorpayGatewayClient.GatewayOrder("order_rzp_001", 50000L, "INR"));
-        when(orderRepo.save(any())).thenAnswer(inv -> {
-            PaymentOrder o = inv.getArgument(0);
-            o.setId(UUID.randomUUID());
-            return o;
-        });
+    void capturedPaymentSucceedsAndGeneratesIndividualTicketsForAllMembers() throws Exception {
+        UUID regId = UUID.randomUUID();
+        UUID hackId = UUID.randomUUID();
+        UUID teamId = UUID.randomUUID();
+        UUID leaderId = UUID.randomUUID();
+        UUID member2Id = UUID.randomUUID();
 
-        CreateOrderResponse resp = service.createOrder(regId, leaderId);
-
-        assertEquals("order_rzp_001", resp.razorpayOrderId());
-        assertEquals(50000L, resp.amountPaise());
-        assertEquals("INR", resp.currency());
-    }
-
-    @Test
-    void createOrder_forbiddenForNonLeader() {
-        when(lookupRepo.findRegistrationContext(regId)).thenReturn(Optional.of(sampleContext("PENDING_PAYMENT")));
-
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> service.createOrder(regId, memberId));
-        assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
-    }
-
-    @Test
-    void verifyPayment_validSignature_confirmsRegistrationAndGeneratesTicketsForAllMembers() throws Exception {
         PaymentOrder order = PaymentOrder.builder()
                 .id(UUID.randomUUID())
                 .registrationId(regId)
                 .initiatedByStudentId(leaderId)
-                .razorpayOrderId("order_rzp_001")
+                .razorpayOrderId("order_cap_1")
                 .amountPaise(50000L)
                 .currency("INR")
                 .status("CREATED")
+                .receipt("rcpt_1")
                 .build();
 
-        String sig = PaymentCryptoUtil.hmacSha256Hex("order_rzp_001|pay_rzp_001", KEY_SECRET);
+        String payId = "pay_cap_1";
+        String sig = PaymentCryptoUtil.hmacSha256Hex("order_cap_1|" + payId, KEY_SECRET);
 
-        when(orderRepo.findByRazorpayOrderIdForUpdate("order_rzp_001")).thenReturn(Optional.of(order));
-        when(razorpayGateway.fetchPayment("pay_rzp_001"))
-                .thenReturn(new RazorpayGatewayClient.GatewayPayment("pay_rzp_001", "order_rzp_001", 50000L, "INR", "captured"));
-        when(txRepo.findByRazorpayPaymentId("pay_rzp_001")).thenReturn(Optional.empty());
+        when(orderRepo.findByRazorpayOrderIdForUpdate("order_cap_1")).thenReturn(Optional.of(order));
+        when(txRepo.findByRazorpayPaymentId(payId)).thenReturn(Optional.empty());
         when(txRepo.saveAndFlush(any())).thenAnswer(inv -> {
             PaymentTransaction tx = inv.getArgument(0);
             tx.setId(UUID.randomUUID());
             return tx;
         });
-        when(lookupRepo.findRegistrationContext(regId)).thenReturn(Optional.of(sampleContext("CONFIRMED")));
-        when(lookupRepo.findTeamMemberStudentIds(teamId)).thenReturn(List.of(leaderId, memberId));
-        when(ticketRepo.findFirstByRegistrationIdAndStudentIdAndStatusIn(eq(regId), any(), anyList()))
+        when(razorpayGateway.fetchPayment(payId))
+                .thenReturn(new RazorpayGatewayClient.GatewayPayment(payId, "order_cap_1", 50000L, "INR", "captured"));
+        when(lookupRepo.findRegistrationContext(regId))
+                .thenReturn(Optional.of(new HackTrackLookupRepository.RegistrationPaymentContext(
+                        regId, hackId, "HackTrack 2026", teamId, "Alpha", leaderId, "PENDING_PAYMENT", BigDecimal.valueOf(500), "INR"
+                )));
+        when(lookupRepo.findTeamMemberStudentIds(teamId)).thenReturn(List.of(leaderId, member2Id));
+        when(ticketRepo.findFirstByRegistrationIdAndStudentIdAndStatusIn(eq(regId), any(), any()))
                 .thenReturn(Optional.empty());
         when(ticketRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        PaymentDetailsResponse res = service.verifyPayment(
-                new VerifyPaymentRequest("order_rzp_001", "pay_rzp_001", sig), leaderId
-        );
+        PaymentDetailsResponse resp = service.verifyPayment(new VerifyPaymentRequest("order_cap_1", payId, sig), leaderId);
 
-        assertEquals("PAID", res.status());
+        assertEquals("PAID", resp.status());
         verify(lookupRepo).markRegistrationConfirmed(regId);
         verify(ticketRepo, times(2)).save(any(QrTicket.class));
     }
 
     @Test
-    void verifyPayment_invalidSignature_marksCreatedOrderFailed_butNeverOverwritesPaidOrder() {
-        PaymentOrder createdOrder = PaymentOrder.builder()
-                .id(UUID.randomUUID())
-                .registrationId(regId)
-                .initiatedByStudentId(leaderId)
-                .razorpayOrderId("order_rzp_002")
-                .amountPaise(50000L)
-                .currency("INR")
-                .status("CREATED")
-                .build();
+    void authorizedPaymentIsStrictlyRejectedAndDoesNotConfirmOrIssueTickets() throws Exception {
+        UUID regId = UUID.randomUUID();
+        UUID leaderId = UUID.randomUUID();
+        UUID orderId = UUID.randomUUID();
 
-        when(orderRepo.findByRazorpayOrderIdForUpdate("order_rzp_002")).thenReturn(Optional.of(createdOrder));
-
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> service.verifyPayment(new VerifyPaymentRequest("order_rzp_002", "pay_bad", "bad_sig"), leaderId));
-        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
-        assertEquals("FAILED", createdOrder.getStatus());
-
-        // An already PAID order must remain PAID even if an invalid signature arrives later
-        PaymentOrder paidOrder = PaymentOrder.builder()
-                .id(UUID.randomUUID())
-                .registrationId(regId)
-                .initiatedByStudentId(leaderId)
-                .razorpayOrderId("order_rzp_paid")
-                .amountPaise(50000L)
-                .currency("INR")
-                .status("PAID")
-                .build();
-
-        when(orderRepo.findByRazorpayOrderIdForUpdate("order_rzp_paid")).thenReturn(Optional.of(paidOrder));
-        when(txRepo.findByRegistrationIdOrderByCreatedAtDesc(regId)).thenReturn(List.of());
-
-        PaymentDetailsResponse paidResp = service.verifyPayment(
-                new VerifyPaymentRequest("order_rzp_paid", "pay_valid", "tampered_sig"), leaderId
-        );
-        assertEquals("PAID", paidResp.status());
-        assertEquals("PAID", paidOrder.getStatus());
-    }
-
-    @Test
-    void verifyPayment_amountMismatch_throwsBadRequest() throws Exception {
         PaymentOrder order = PaymentOrder.builder()
-                .id(UUID.randomUUID())
+                .id(orderId)
                 .registrationId(regId)
                 .initiatedByStudentId(leaderId)
-                .razorpayOrderId("order_rzp_003")
+                .razorpayOrderId("order_auth_1")
                 .amountPaise(50000L)
                 .currency("INR")
                 .status("CREATED")
+                .receipt("rcpt_auth")
                 .build();
-        String sig = PaymentCryptoUtil.hmacSha256Hex("order_rzp_003|pay_rzp_003", KEY_SECRET);
 
-        when(orderRepo.findByRazorpayOrderIdForUpdate("order_rzp_003")).thenReturn(Optional.of(order));
-        when(razorpayGateway.fetchPayment("pay_rzp_003"))
-                .thenReturn(new RazorpayGatewayClient.GatewayPayment("pay_rzp_003", "order_rzp_003", 100L, "INR", "captured"));
+        String payId = "pay_auth_1";
+        String sig = PaymentCryptoUtil.hmacSha256Hex("order_auth_1|" + payId, KEY_SECRET);
+
+        when(orderRepo.findByRazorpayOrderIdForUpdate("order_auth_1")).thenReturn(Optional.of(order));
+        when(txRepo.findByRazorpayPaymentId(payId)).thenReturn(Optional.empty());
+        when(razorpayGateway.fetchPayment(payId))
+                .thenReturn(new RazorpayGatewayClient.GatewayPayment(payId, "order_auth_1", 50000L, "INR", "authorized"));
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> service.verifyPayment(new VerifyPaymentRequest("order_rzp_003", "pay_rzp_003", sig), leaderId));
+                () -> service.verifyPayment(new VerifyPaymentRequest("order_auth_1", payId, sig), leaderId));
+
         assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
-        assertTrue(ex.getReason().contains("amount"));
+        verify(failureStateService).recordOrderFailure(eq(orderId), eq(payId), eq(sig), eq("FRONTEND_VERIFY"), contains("authorized"));
+        verify(lookupRepo, never()).markRegistrationConfirmed(any());
+        verify(ticketRepo, never()).save(any());
     }
 
     @Test
-    void webhook_validCapturedEvent_andDuplicateEventDeduplication() {
-        String payload = """
-                {
-                  "event": "payment.captured",
-                  "payload": {
-                    "payment": {
-                      "entity": {
-                        "id": "pay_wh_001",
-                        "order_id": "order_wh_001",
-                        "amount": 50000,
-                        "currency": "INR"
-                      }
-                    }
-                  }
-                }
-                """;
-        String sig = PaymentCryptoUtil.hmacSha256Hex(payload, WEBHOOK_SECRET);
+    void paymentIdBelongingToAnotherOrderCannotBeReused() {
+        UUID leaderId = UUID.randomUUID();
+        PaymentOrder order2 = PaymentOrder.builder()
+                .id(UUID.randomUUID())
+                .registrationId(UUID.randomUUID())
+                .initiatedByStudentId(leaderId)
+                .razorpayOrderId("order_2")
+                .amountPaise(50000L)
+                .currency("INR")
+                .status("CREATED")
+                .receipt("rcpt_2")
+                .build();
+
+        PaymentTransaction txOnOrder1 = PaymentTransaction.builder()
+                .id(UUID.randomUUID())
+                .paymentOrderId(UUID.randomUUID())
+                .registrationId(UUID.randomUUID())
+                .razorpayPaymentId("pay_shared")
+                .status("CAPTURED")
+                .build();
+
+        when(orderRepo.findByRazorpayOrderIdForUpdate("order_2")).thenReturn(Optional.of(order2));
+        when(txRepo.findByRazorpayPaymentId("pay_shared")).thenReturn(Optional.of(txOnOrder1));
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> service.verifyPayment(new VerifyPaymentRequest("order_2", "pay_shared", "any_sig"), leaderId));
+
+        assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
+        verify(lookupRepo, never()).markRegistrationConfirmed(any());
+    }
+
+    @Test
+    void duplicateVerificationIsIdempotentAndDoesNotCreateDuplicateTickets() throws Exception {
+        UUID regId = UUID.randomUUID();
+        UUID hackId = UUID.randomUUID();
+        UUID teamId = UUID.randomUUID();
+        UUID leaderId = UUID.randomUUID();
 
         PaymentOrder order = PaymentOrder.builder()
                 .id(UUID.randomUUID())
                 .registrationId(regId)
                 .initiatedByStudentId(leaderId)
-                .razorpayOrderId("order_wh_001")
+                .razorpayOrderId("order_idem")
                 .amountPaise(50000L)
                 .currency("INR")
                 .status("CREATED")
+                .receipt("rcpt_idem")
                 .build();
 
-        when(webhookRepo.existsByEventId("evt_001")).thenReturn(false).thenReturn(true);
-        when(orderRepo.findByRazorpayOrderIdForUpdate("order_wh_001")).thenReturn(Optional.of(order));
-        when(txRepo.findByRazorpayPaymentId("pay_wh_001")).thenReturn(Optional.empty());
+        String payId = "pay_idem";
+        String sig = PaymentCryptoUtil.hmacSha256Hex("order_idem|" + payId, KEY_SECRET);
+
+        when(orderRepo.findByRazorpayOrderIdForUpdate("order_idem")).thenReturn(Optional.of(order));
+        when(txRepo.findByRazorpayPaymentId(payId)).thenReturn(Optional.empty());
         when(txRepo.saveAndFlush(any())).thenAnswer(inv -> {
             PaymentTransaction tx = inv.getArgument(0);
             tx.setId(UUID.randomUUID());
             return tx;
         });
-        when(lookupRepo.findRegistrationContext(regId)).thenReturn(Optional.of(sampleContext("CONFIRMED")));
+        when(razorpayGateway.fetchPayment(payId))
+                .thenReturn(new RazorpayGatewayClient.GatewayPayment(payId, "order_idem", 50000L, "INR", "captured"));
+        when(lookupRepo.findRegistrationContext(regId))
+                .thenReturn(Optional.of(new HackTrackLookupRepository.RegistrationPaymentContext(
+                        regId, hackId, "HackTrack 2026", teamId, "Alpha", leaderId, "PENDING_PAYMENT", BigDecimal.valueOf(500), "INR"
+                )));
         when(lookupRepo.findTeamMemberStudentIds(teamId)).thenReturn(List.of(leaderId));
-        when(ticketRepo.findFirstByRegistrationIdAndStudentIdAndStatusIn(eq(regId), eq(leaderId), anyList()))
+        when(ticketRepo.findFirstByRegistrationIdAndStudentIdAndStatusIn(eq(regId), eq(leaderId), any()))
+                .thenReturn(Optional.empty())
+                .thenReturn(Optional.of(QrTicket.builder().id(UUID.randomUUID()).status("ACTIVE").build()));
+        when(ticketRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        service.verifyPayment(new VerifyPaymentRequest("order_idem", payId, sig), leaderId);
+        PaymentDetailsResponse second = service.verifyPayment(new VerifyPaymentRequest("order_idem", payId, sig), leaderId);
+
+        assertEquals("PAID", second.status());
+        verify(ticketRepo, times(1)).save(any(QrTicket.class));
+    }
+
+    @Test
+    void createOrderReusesExistingActiveCreatedOrderForSameRegistration() throws Exception {
+        UUID regId = UUID.randomUUID();
+        UUID leaderId = UUID.randomUUID();
+        UUID existingOrderId = UUID.randomUUID();
+
+        when(lookupRepo.findRegistrationContext(regId))
+                .thenReturn(Optional.of(new HackTrackLookupRepository.RegistrationPaymentContext(
+                        regId, UUID.randomUUID(), "HackTrack", UUID.randomUUID(), "Team", leaderId, "PENDING_PAYMENT",
+                        BigDecimal.valueOf(500), "INR"
+                )));
+        when(orderRepo.findFirstByRegistrationIdAndStatus(regId, "PAID")).thenReturn(Optional.empty());
+        when(orderRepo.findFirstByRegistrationIdAndStatusOrderByCreatedAtDesc(regId, "CREATED"))
+                .thenReturn(Optional.of(PaymentOrder.builder()
+                        .id(existingOrderId)
+                        .registrationId(regId)
+                        .initiatedByStudentId(leaderId)
+                        .razorpayOrderId("order_existing_created")
+                        .amountPaise(50000L)
+                        .currency("INR")
+                        .status("CREATED")
+                        .build()));
+
+        CreateOrderResponse res = service.createOrder(regId, leaderId);
+
+        assertEquals(existingOrderId, res.paymentOrderId());
+        assertEquals("order_existing_created", res.razorpayOrderId());
+        verify(razorpayGateway, never()).createOrder(anyLong(), anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void webhookRejectsInvalidSignatureAndAcceptsRetryAfterTemporaryOrderNotFound() {
+        String rawPayload = """
+                {"event":"payment.captured","payload":{"payment":{"entity":{"id":"pay_wh_1","order_id":"order_wh_1","amount":50000,"currency":"INR","status":"captured"}}}}
+                """;
+        String validSig = PaymentCryptoUtil.hmacSha256Hex(rawPayload, WEBHOOK_SECRET);
+
+        ResponseStatusException badSig = assertThrows(ResponseStatusException.class,
+                () -> service.processWebhook(rawPayload, "bad_sig", "evt_1"));
+        assertEquals(HttpStatus.UNAUTHORIZED, badSig.getStatusCode());
+
+        PaymentWebhookEvent eventRow = PaymentWebhookEvent.builder()
+                .id(UUID.randomUUID())
+                .eventId("evt_1")
+                .eventType("payment.captured")
+                .razorpayOrderId("order_wh_1")
+                .razorpayPaymentId("pay_wh_1")
+                .payload(rawPayload)
+                .status("RECEIVED")
+                .attemptCount(1)
+                .build();
+
+        when(webhookRepo.findByEventIdForUpdate("evt_1"))
+                .thenReturn(Optional.empty())
+                .thenReturn(Optional.of(eventRow));
+        when(webhookRepo.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(orderRepo.findByRazorpayOrderIdForUpdate("order_wh_1")).thenReturn(Optional.empty());
+
+        ResponseStatusException notReady = assertThrows(ResponseStatusException.class,
+                () -> service.processWebhook(rawPayload, validSig, "evt_1"));
+        assertEquals(HttpStatus.ACCEPTED, notReady.getStatusCode());
+        verify(failureStateService).recordWebhookFailure(eq("evt_1"), eq("payment.captured"), eq("order_wh_1"), eq("pay_wh_1"), anyString(), contains("not yet available"));
+
+        UUID regId = UUID.randomUUID();
+        UUID hackId = UUID.randomUUID();
+        UUID teamId = UUID.randomUUID();
+        UUID leaderId = UUID.randomUUID();
+
+        PaymentOrder order = PaymentOrder.builder()
+                .id(UUID.randomUUID())
+                .registrationId(regId)
+                .initiatedByStudentId(leaderId)
+                .razorpayOrderId("order_wh_1")
+                .amountPaise(50000L)
+                .currency("INR")
+                .status("CREATED")
+                .build();
+
+        when(orderRepo.findByRazorpayOrderIdForUpdate("order_wh_1")).thenReturn(Optional.of(order));
+        when(txRepo.findByRazorpayPaymentId("pay_wh_1")).thenReturn(Optional.empty());
+        when(txRepo.saveAndFlush(any())).thenAnswer(inv -> {
+            PaymentTransaction tx = inv.getArgument(0);
+            tx.setId(UUID.randomUUID());
+            return tx;
+        });
+        when(lookupRepo.findRegistrationContext(regId))
+                .thenReturn(Optional.of(new HackTrackLookupRepository.RegistrationPaymentContext(
+                        regId, hackId, "HackTrack", teamId, "Team", leaderId, "PENDING_PAYMENT", BigDecimal.valueOf(500), "INR"
+                )));
+        when(lookupRepo.findTeamMemberStudentIds(teamId)).thenReturn(List.of(leaderId));
+        when(ticketRepo.findFirstByRegistrationIdAndStudentIdAndStatusIn(eq(regId), eq(leaderId), any()))
                 .thenReturn(Optional.empty());
         when(ticketRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        // First call processes webhook
-        service.processWebhook(payload, sig, "evt_001");
-        assertEquals("PAID", order.getStatus());
-        verify(ticketRepo, times(1)).save(any(QrTicket.class));
-
-        // Second duplicate call with same eventId is safely ignored
-        service.processWebhook(payload, sig, "evt_001");
-        verify(ticketRepo, times(1)).save(any(QrTicket.class));
+        service.processWebhook(rawPayload, validSig, "evt_1");
+        assertEquals("PROCESSED", eventRow.getStatus());
+        assertEquals(2, eventRow.getAttemptCount());
     }
 
     @Test
-    void webhook_concurrentDuplicateEventId_handledSafely() {
-        String payload = "{\"event\":\"payment.captured\",\"payload\":{\"payment\":{\"entity\":{\"id\":\"pay_1\",\"order_id\":\"ord_1\",\"amount\":50000,\"currency\":\"INR\"}}}}";
-        String sig = PaymentCryptoUtil.hmacSha256Hex(payload, WEBHOOK_SECRET);
+    void paymentFailedWebhookCannotOverwriteAlreadyPaidOrder() {
+        String failedPayload = """
+                {"event":"payment.failed","payload":{"payment":{"entity":{"id":"pay_fail_late","order_id":"order_paid_1","amount":50000,"currency":"INR","status":"failed","error_description":"Bank timeout"}}}}
+                """;
+        String validSig = PaymentCryptoUtil.hmacSha256Hex(failedPayload, WEBHOOK_SECRET);
 
-        when(webhookRepo.existsByEventId("evt_race")).thenReturn(false);
-        when(webhookRepo.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException("duplicate key"));
+        PaymentWebhookEvent eventRow = PaymentWebhookEvent.builder()
+                .id(UUID.randomUUID())
+                .eventId("evt_late_fail")
+                .status("RECEIVED")
+                .attemptCount(1)
+                .build();
 
-        assertDoesNotThrow(() -> service.processWebhook(payload, sig, "evt_race"));
-        verify(orderRepo, never()).findByRazorpayOrderIdForUpdate(any());
+        PaymentOrder alreadyPaid = PaymentOrder.builder()
+                .id(UUID.randomUUID())
+                .registrationId(UUID.randomUUID())
+                .razorpayOrderId("order_paid_1")
+                .status("PAID")
+                .build();
+
+        when(webhookRepo.findByEventIdForUpdate("evt_late_fail")).thenReturn(Optional.empty());
+        when(webhookRepo.saveAndFlush(any())).thenReturn(eventRow);
+        when(orderRepo.findByRazorpayOrderIdForUpdate("order_paid_1")).thenReturn(Optional.of(alreadyPaid));
+
+        service.processWebhook(failedPayload, validSig, "evt_late_fail");
+
+        assertEquals("PAID", alreadyPaid.getStatus());
+        verify(failureStateService, never()).recordOrderFailure(any(), any(), any(), any(), any());
     }
 
     @Test
-    void getPaymentsByRegistration_deniesOutsider_andAllowsTeamMember() {
-        Authentication outsiderAuth = studentAuth(UUID.randomUUID());
-        when(currentUserResolver.resolveStudentId(outsiderAuth)).thenReturn(outsiderId);
-        when(lookupRepo.isStudentInRegistrationTeam(regId, outsiderId)).thenReturn(false);
+    void ticketRegenerationRevokesOldTicketAndBlocksCheckedInTickets() {
+        UUID studentId = UUID.randomUUID();
+        UUID regId = UUID.randomUUID();
+        UUID hackId = UUID.randomUUID();
+        UUID txId = UUID.randomUUID();
+        UUID activeId = UUID.randomUUID();
+        UUID checkedInId = UUID.randomUUID();
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> paymentController.getPaymentsByRegistration(regId, outsiderAuth));
-        assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
-
-        Authentication memberAuth = studentAuth(UUID.randomUUID());
-        when(currentUserResolver.resolveStudentId(memberAuth)).thenReturn(memberId);
-        when(lookupRepo.isStudentInRegistrationTeam(regId, memberId)).thenReturn(true);
-        when(orderRepo.findByRegistrationIdOrderByCreatedAtDesc(regId)).thenReturn(List.of());
-
-        var okResp = paymentController.getPaymentsByRegistration(regId, memberAuth);
-        assertEquals(HttpStatus.OK, okResp.getStatusCode());
-    }
-
-    @Test
-    void regenerateTicket_revokesOldTicketAndCreatesIncrementedVersion() {
-        UUID ticketId = UUID.randomUUID();
-        QrTicket existing = QrTicket.builder()
-                .id(ticketId)
-                .ticketCode("HT-OLD12345")
+        QrTicket active = QrTicket.builder()
+                .id(activeId)
+                .ticketCode("HT-OLD123")
                 .tokenHash("old_hash")
                 .tokenVersion(1)
                 .registrationId(regId)
                 .hackathonId(hackId)
-                .studentId(memberId)
-                .paymentTransactionId(UUID.randomUUID())
+                .studentId(studentId)
+                .paymentTransactionId(txId)
                 .status("ACTIVE")
-                .createdAt(Instant.now())
                 .build();
 
-        when(ticketRepo.findById(ticketId)).thenReturn(Optional.of(existing));
+        when(ticketRepo.findByIdForUpdate(activeId)).thenReturn(Optional.of(active));
         when(ticketRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        StudentTicketResponse regenerated = service.regenerateTicket(ticketId, memberId);
-
-        assertEquals("REVOKED", existing.getStatus());
+        StudentTicketResponse regenerated = service.regenerateTicket(activeId, studentId);
+        assertEquals("REVOKED", active.getStatus());
         assertEquals("ACTIVE", regenerated.status());
-        assertNotEquals("HT-OLD12345", regenerated.ticketCode());
+        assertNotEquals("HT-OLD123", regenerated.ticketCode());
 
-        ArgumentCaptor<QrTicket> captor = ArgumentCaptor.forClass(QrTicket.class);
-        verify(ticketRepo, times(2)).save(captor.capture());
-        assertEquals(2, captor.getAllValues().get(1).getTokenVersion());
+        QrTicket checkedIn = QrTicket.builder()
+                .id(checkedInId)
+                .studentId(studentId)
+                .status("CHECKED_IN")
+                .build();
+        when(ticketRepo.findByIdForUpdate(checkedInId)).thenReturn(Optional.of(checkedIn));
+
+        ResponseStatusException conflict = assertThrows(ResponseStatusException.class,
+                () -> service.regenerateTicket(checkedInId, studentId));
+        assertEquals(HttpStatus.CONFLICT, conflict.getStatusCode());
+    }
+
+    @Test
+    void checkpointScanValidatesAtomicallyChecksInAndRejectsDuplicateCheckIn() {
+        UUID studentId = UUID.randomUUID();
+        UUID regId = UUID.randomUUID();
+        UUID hackId = UUID.randomUUID();
+        UUID txId = UUID.randomUUID();
+        UUID validatorUserId = UUID.randomUUID();
+        UUID checkpointId = UUID.randomUUID();
+
+        String ticketCode = "HT-SCAN001";
+        String rawToken = service.buildOpaqueToken(ticketCode, studentId, regId, 1);
+        String tokenHash = PaymentCryptoUtil.sha256Hex(rawToken);
+
+        QrTicket ticket = QrTicket.builder()
+                .id(UUID.randomUUID())
+                .ticketCode(ticketCode)
+                .tokenHash(tokenHash)
+                .tokenVersion(1)
+                .registrationId(regId)
+                .hackathonId(hackId)
+                .studentId(studentId)
+                .paymentTransactionId(txId)
+                .status("ACTIVE")
+                .build();
+
+        when(ticketRepo.findByTokenHashForUpdate(tokenHash)).thenReturn(Optional.of(ticket));
+        when(txRepo.findById(txId)).thenReturn(Optional.of(PaymentTransaction.builder()
+                .id(txId)
+                .registrationId(regId)
+                .status("CAPTURED")
+                .build()));
+        when(lookupRepo.findRegistrationContext(regId)).thenReturn(Optional.of(
+                new HackTrackLookupRepository.RegistrationPaymentContext(
+                        regId, hackId, "HackTrack", UUID.randomUUID(), "Team", studentId, "CONFIRMED", BigDecimal.TEN, "INR"
+                )
+        ));
+        when(lookupRepo.isStudentInRegistrationTeam(regId, studentId)).thenReturn(true);
+
+        TicketScanRequest scanReq = new TicketScanRequest(rawToken, hackId, checkpointId);
+
+        TicketScanResponse first = service.scanAndValidateTicket(scanReq, validatorUserId, true);
+        assertTrue(first.valid());
+        assertEquals("VALID", first.result());
+        assertEquals("CHECKED_IN", ticket.getStatus());
+
+        TicketScanResponse second = service.scanAndValidateTicket(scanReq, validatorUserId, true);
+        assertFalse(second.valid());
+        assertEquals("ALREADY_CHECKED_IN", second.result());
+    }
+
+    @Test
+    void roleAnnotationsAndResolverEnforceStrictStudentAndOrganizerIsolation() throws NoSuchMethodException {
+        CurrentUserResolver resolver = new CurrentUserResolver(mock(org.springframework.jdbc.core.JdbcTemplate.class));
+        var organizerAuth = new TestingAuthenticationToken(
+                UUID.randomUUID().toString(),
+                null,
+                List.of(new SimpleGrantedAuthority("ROLE_ORGANIZER"))
+        );
+        organizerAuth.setAuthenticated(true);
+
+        ResponseStatusException nonStudentEx = assertThrows(ResponseStatusException.class,
+                () -> resolver.resolveStudentId(organizerAuth));
+        assertEquals(HttpStatus.FORBIDDEN, nonStudentEx.getStatusCode());
+
+        Method createOrderMethod = PaymentController.class.getMethod("createOrder", CreateOrderRequest.class, org.springframework.security.core.Authentication.class);
+        assertEquals("hasRole('STUDENT')", createOrderMethod.getAnnotation(PreAuthorize.class).value());
+
+        Method myTicketsMethod = TicketController.class.getMethod("getMyTickets", org.springframework.security.core.Authentication.class);
+        assertEquals("hasRole('STUDENT')", myTicketsMethod.getAnnotation(PreAuthorize.class).value());
+
+        Method checkInMethod = TicketController.class.getMethod("checkInTicket", TicketScanRequest.class, org.springframework.security.core.Authentication.class);
+        assertEquals("hasAnyRole('ORGANIZER', 'ADMIN')", checkInMethod.getAnnotation(PreAuthorize.class).value());
     }
 }

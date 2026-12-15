@@ -2,6 +2,9 @@ package com.hacktrack.payment.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
 import java.time.Instant;
 import java.util.UUID;
 
@@ -31,7 +34,9 @@ public class PaymentTransaction {
     @Column(name = "amount_paise", nullable = false)
     private Long amountPaise;
 
+    @JdbcTypeCode(SqlTypes.CHAR)
     @Column(nullable = false, length = 3, columnDefinition = "CHAR(3)")
+    @Builder.Default
     private String currency = "INR";
 
     @Column(nullable = false, length = 25)
@@ -44,5 +49,6 @@ public class PaymentTransaction {
     private String verifiedVia;
 
     @Column(name = "created_at", nullable = false, updatable = false)
+    @Builder.Default
     private Instant createdAt = Instant.now();
 }

@@ -8,7 +8,10 @@ import {
   Loader2,
   Users,
 } from "lucide-react";
-import { paymentTicketApi } from "../services/paymentTicketApi";
+import {
+  paymentTicketApi,
+  type RegistrationPaymentSummary,
+} from "../services/paymentTicketApi";
 
 declare global {
   interface Window {
@@ -30,31 +33,12 @@ const loadRazorpayScript = (): Promise<boolean> => {
   });
 };
 
-interface MemberItem {
-  id: string;
-  name: string;
-  email: string;
-  role: string;
-}
-
-interface Props {
-  hackathonTitle?: string;
-  teamName?: string;
-  members?: MemberItem[];
-  feeInr?: number;
-  isTeamLeader?: boolean;
-}
-
-export const TeamPaymentPage: React.FC<Props> = ({
-  hackathonTitle = "Hackathon Registration",
-  teamName = "Team",
-  members = [],
-  feeInr = 0,
-  isTeamLeader = true,
-}) => {
+export const TeamPaymentPage: React.FC = () => {
   const { registrationId } = useParams<{ registrationId: string }>();
   const navigate = useNavigate();
 
+  const [summary, setSummary] = useState<RegistrationPaymentSummary | null>(null);
+  const [loadingSummary, setLoadingSummary] = useState(true);
   const [status, setStatus] = useState<
     "IDLE" | "PROCESSING" | "SUCCESS" | "FAILED" | "CANCELLED"
   >("IDLE");
@@ -62,21 +46,33 @@ export const TeamPaymentPage: React.FC<Props> = ({
   const [paymentRef, setPaymentRef] = useState("");
 
   useEffect(() => {
-    if (!registrationId) return;
+    if (!registrationId) {
+      setLoadingSummary(false);
+      setErrorMessage("Registration ID is missing.");
+      return;
+    }
+
+    setLoadingSummary(true);
     paymentTicketApi
-      .getPaymentsByRegistration(registrationId)
-      .then((payments) => {
-        const paid = payments.find((p) => p.status === "PAID");
-        if (paid) {
+      .getRegistrationSummary(registrationId)
+      .then((data) => {
+        setSummary(data);
+        if (data.alreadyPaid) {
           setStatus("SUCCESS");
-          setPaymentRef(paid.razorpayPaymentId || paid.razorpayOrderId);
+          setPaymentRef(data.confirmedPaymentRef || "");
         }
       })
-      .catch(() => {});
+      .catch((err) => {
+        setErrorMessage(
+          err?.response?.data?.message ||
+            "Unable to load registration payment details."
+        );
+      })
+      .finally(() => setLoadingSummary(false));
   }, [registrationId]);
 
   const handlePay = async () => {
-    if (!registrationId) return;
+    if (!registrationId || !summary?.teamLeader) return;
     setStatus("PROCESSING");
     setErrorMessage("");
 
@@ -95,7 +91,7 @@ export const TeamPaymentPage: React.FC<Props> = ({
         amount: order.amountPaise,
         currency: order.currency,
         name: "HackTrack",
-        description: `${hackathonTitle} — ${teamName}`,
+        description: `${summary.hackathonTitle} - ${summary.teamName}`,
         order_id: order.razorpayOrderId,
         handler: async (response: {
           razorpay_order_id: string;
@@ -108,8 +104,15 @@ export const TeamPaymentPage: React.FC<Props> = ({
               razorpayPaymentId: response.razorpay_payment_id,
               razorpaySignature: response.razorpay_signature,
             });
-            setPaymentRef(verified.razorpayPaymentId || response.razorpay_payment_id);
-            setStatus("SUCCESS");
+            if (verified.status === "PAID") {
+              setPaymentRef(
+                verified.razorpayPaymentId || response.razorpay_payment_id
+              );
+              setStatus("SUCCESS");
+            } else {
+              setStatus("FAILED");
+              setErrorMessage("Payment was not confirmed by the server.");
+            }
           } catch (err: any) {
             setStatus("FAILED");
             setErrorMessage(
@@ -137,30 +140,59 @@ export const TeamPaymentPage: React.FC<Props> = ({
     }
   };
 
+  if (loadingSummary) {
+    return (
+      <div className="payment-page">
+        <Loader2 className="spin" size={20} /> Loading registration payment summary...
+      </div>
+    );
+  }
+
+  if (!summary) {
+    return (
+      <div className="payment-page">
+        <div className="banner error">
+          <XCircle size={20} />
+          <div>{errorMessage || "Registration not found."}</div>
+        </div>
+      </div>
+    );
+  }
+
+  const feeAmount = Number(summary.registrationFee || 0);
+  const currencySymbol = summary.currency?.trim() === "INR" ? "₹" : `${summary.currency?.trim()} `;
+
   return (
     <div className="payment-page">
       <h2>Team Registration Payment</h2>
 
       <div className="summary-card">
-        <h3>{hackathonTitle}</h3>
+        <h3>{summary.hackathonTitle}</h3>
+        <p>
+          <strong>Team:</strong> {summary.teamName}
+        </p>
         <p>
           <strong>Registration ID:</strong> <code>{registrationId}</code>
         </p>
-        {feeInr > 0 && (
+        <p>
+          <strong>Registration Status:</strong> {summary.registrationStatus}
+        </p>
+        {feeAmount > 0 && (
           <p>
-            <strong>Total Payable (Covers Entire Team):</strong> ₹{feeInr.toFixed(2)}
+            <strong>Total Payable (Covers Entire Team):</strong> {currencySymbol}
+            {feeAmount.toFixed(2)}
           </p>
         )}
 
-        {members.length > 0 && (
+        {summary.members.length > 0 && (
           <>
             <h4>
-              <Users size={16} /> Registered Team Members ({members.length})
+              <Users size={16} /> Registered Team Members ({summary.members.length})
             </h4>
             <ul>
-              {members.map((m) => (
-                <li key={m.id}>
-                  {m.name} ({m.email}) — {m.role}
+              {summary.members.map((m) => (
+                <li key={m.studentId}>
+                  {m.name} ({m.email}) - {m.role}
                 </li>
               ))}
             </ul>
@@ -208,7 +240,7 @@ export const TeamPaymentPage: React.FC<Props> = ({
       )}
 
       {status !== "SUCCESS" &&
-        (isTeamLeader ? (
+        (summary.teamLeader ? (
           <button
             className="btn-primary"
             disabled={status === "PROCESSING"}

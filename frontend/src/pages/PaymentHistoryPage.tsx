@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { Receipt } from "lucide-react";
+import { Link, useSearchParams } from "react-router-dom";
+import { Receipt, AlertCircle } from "lucide-react";
 import { paymentTicketApi, type PaymentDetails } from "../services/paymentTicketApi";
 
 interface Props {
@@ -8,19 +8,31 @@ interface Props {
 }
 
 export const PaymentHistoryPage: React.FC<Props> = ({ registrationId }) => {
+  const [searchParams] = useSearchParams();
+  const effectiveRegistrationId =
+    registrationId || searchParams.get("registrationId") || undefined;
+
   const [items, setItems] = useState<PaymentDetails[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    if (!registrationId) {
-      setLoading(false);
-      return;
-    }
-    paymentTicketApi
-      .getPaymentsByRegistration(registrationId)
+    setLoading(true);
+    setError("");
+
+    const request = effectiveRegistrationId
+      ? paymentTicketApi.getPaymentsByRegistration(effectiveRegistrationId)
+      : paymentTicketApi.getMyPayments();
+
+    request
       .then((res) => setItems(res))
+      .catch((err) =>
+        setError(
+          err?.response?.data?.message || "Unable to load payment history."
+        )
+      )
       .finally(() => setLoading(false));
-  }, [registrationId]);
+  }, [effectiveRegistrationId]);
 
   if (loading) return <div>Loading payment history...</div>;
 
@@ -30,7 +42,11 @@ export const PaymentHistoryPage: React.FC<Props> = ({ registrationId }) => {
         <Receipt size={20} /> Payment & Transaction History
       </h2>
 
-      {items.length === 0 ? (
+      {error ? (
+        <div className="banner error">
+          <AlertCircle size={18} /> <span>{error}</span>
+        </div>
+      ) : items.length === 0 ? (
         <p>No payment transactions found.</p>
       ) : (
         <table className="history-table">
@@ -54,7 +70,10 @@ export const PaymentHistoryPage: React.FC<Props> = ({ registrationId }) => {
                 <td>
                   <code>{item.razorpayOrderId}</code>
                 </td>
-                <td>₹{(item.amountPaise / 100).toFixed(2)}</td>
+                <td>
+                  {item.currency?.trim() === "INR" ? "₹" : `${item.currency?.trim()} `}
+                  {(item.amountPaise / 100).toFixed(2)}
+                </td>
                 <td>{item.status}</td>
                 <td>
                   {item.status === "PAID" ? (

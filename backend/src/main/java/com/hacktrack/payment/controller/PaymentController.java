@@ -10,6 +10,7 @@ import com.hacktrack.payment.security.CurrentUserResolver;
 import com.hacktrack.payment.service.PaymentAndTicketService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -41,6 +42,7 @@ public class PaymentController {
     }
 
     @PostMapping("/orders")
+    @PreAuthorize("hasRole('STUDENT')")
     public ResponseEntity<ApiEnvelope<CreateOrderResponse>> createOrder(
             @RequestBody CreateOrderRequest request,
             Authentication authentication) {
@@ -51,6 +53,7 @@ public class PaymentController {
     }
 
     @PostMapping("/verify")
+    @PreAuthorize("hasRole('STUDENT')")
     public ResponseEntity<ApiEnvelope<PaymentDetailsResponse>> verifyPayment(
             @RequestBody VerifyPaymentRequest request,
             Authentication authentication) {
@@ -69,6 +72,7 @@ public class PaymentController {
     }
 
     @GetMapping("/registration/{id}/summary")
+    @PreAuthorize("hasAnyRole('STUDENT', 'ADMIN')")
     public ResponseEntity<ApiEnvelope<RegistrationPaymentSummaryResponse>> getRegistrationPaymentSummary(
             @PathVariable("id") UUID registrationId,
             Authentication authentication) {
@@ -79,6 +83,7 @@ public class PaymentController {
     }
 
     @GetMapping("/my")
+    @PreAuthorize("hasRole('STUDENT')")
     public ResponseEntity<ApiEnvelope<List<PaymentDetailsResponse>>> getMyPayments(Authentication authentication) {
         UUID studentId = currentUserResolver.resolveStudentId(authentication);
         List<PaymentDetailsResponse> list = orderRepo.findByInitiatedByStudentIdOrderByCreatedAtDesc(studentId).stream()
@@ -88,6 +93,7 @@ public class PaymentController {
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('STUDENT', 'ADMIN')")
     public ResponseEntity<ApiEnvelope<PaymentDetailsResponse>> getPaymentById(
             @PathVariable UUID id,
             Authentication authentication) {
@@ -105,6 +111,7 @@ public class PaymentController {
     }
 
     @GetMapping("/registration/{id}")
+    @PreAuthorize("hasAnyRole('STUDENT', 'ADMIN')")
     public ResponseEntity<ApiEnvelope<List<PaymentDetailsResponse>>> getPaymentsByRegistration(
             @PathVariable("id") UUID registrationId,
             Authentication authentication) {

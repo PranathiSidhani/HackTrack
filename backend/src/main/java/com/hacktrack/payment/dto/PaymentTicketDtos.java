@@ -76,12 +76,24 @@ public final class PaymentTicketDtos {
         Instant checkedInAt
     ) {}
 
-    public record TicketValidationResult(
+    public record TicketScanRequest(
+        String qrToken,
+        UUID hackathonId,
+        UUID checkpointId
+    ) {}
+
+    public record TicketScanResponse(
         boolean valid,
-        String code,
+        String result,
         UUID ticketId,
+        String ticketCode,
+        UUID studentId,
         UUID registrationId,
         UUID hackathonId,
+        UUID checkpointId,
+        UUID validatorUserId,
+        Instant checkedInAt,
+        Instant validatedAt,
         String message
     ) {}
 }

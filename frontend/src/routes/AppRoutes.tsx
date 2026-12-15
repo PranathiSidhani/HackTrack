@@ -119,6 +119,30 @@ function AppRoutes() {
           }
         />
         <Route
+          path="/payments/registration/:registrationId"
+          element={
+            <DashboardLayout role="student" title="Team Registration Payment">
+              <TeamPaymentPage />
+            </DashboardLayout>
+          }
+        />
+        <Route
+          path="/payments/history"
+          element={
+            <DashboardLayout role="student" title="Payment History">
+              <PaymentHistoryPage />
+            </DashboardLayout>
+          }
+        />
+        <Route
+          path="/tickets/registration/:registrationId"
+          element={
+            <DashboardLayout role="student" title="My QR Ticket">
+              <StudentTicketPage />
+            </DashboardLayout>
+          }
+        />
+        <Route
           path="/student/*"
           element={<Navigate to="/student/dashboard" replace />}
         />
@@ -327,11 +351,6 @@ function AppRoutes() {
       </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />
-      
-      <Route path="/payments/registration/:registrationId" element={<TeamPaymentPage />} />
-      <Route path="/payments/history" element={<PaymentHistoryPage />} />
-      <Route path="/tickets/registration/:registrationId" element={<StudentTicketPage />} />
-
     </Routes>
   );
 }

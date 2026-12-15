@@ -19,6 +19,7 @@ public interface PaymentOrderRepository extends JpaRepository<PaymentOrder, UUID
     Optional<PaymentOrder> findByRazorpayOrderIdForUpdate(@Param("razorpayOrderId") String razorpayOrderId);
 
     Optional<PaymentOrder> findFirstByRegistrationIdAndStatus(UUID registrationId, String status);
+    Optional<PaymentOrder> findFirstByRegistrationIdAndStatusOrderByCreatedAtDesc(UUID registrationId, String status);
     List<PaymentOrder> findByRegistrationIdOrderByCreatedAtDesc(UUID registrationId);
     List<PaymentOrder> findByInitiatedByStudentIdOrderByCreatedAtDesc(UUID studentId);
 }

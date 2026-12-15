@@ -25,6 +25,12 @@ public class TicketValidationLog {
     @Column(name = "authenticated_student_id")
     private UUID authenticatedStudentId;
 
+    @Column(name = "student_id")
+    private UUID studentId;
+
+    @Column(name = "hackathon_id")
+    private UUID hackathonId;
+
     @Column(name = "checkpoint_id")
     private UUID checkpointId;
 
@@ -35,5 +41,6 @@ public class TicketValidationLog {
     private String notes;
 
     @Column(name = "validated_at", nullable = false)
+    @Builder.Default
     private Instant validatedAt = Instant.now();
 }

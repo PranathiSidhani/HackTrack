@@ -28,6 +28,28 @@ public class PaymentWebhookEvent {
     @Column(nullable = false, columnDefinition = "TEXT")
     private String payload;
 
-    @Column(name = "processed_at", nullable = false)
-    private Instant processedAt = Instant.now();
+    @Column(nullable = false, length = 25)
+    @Builder.Default
+    private String status = "RECEIVED";
+
+    @Column(name = "attempt_count", nullable = false)
+    @Builder.Default
+    private Integer attemptCount = 1;
+
+    @Column(name = "error_message", columnDefinition = "TEXT")
+    private String errorMessage;
+
+    @Column(name = "received_at", nullable = false, updatable = false)
+    @Builder.Default
+    private Instant receivedAt = Instant.now();
+
+    @Column(name = "processed_at")
+    private Instant processedAt;
+
+    @Column(name = "updated_at", nullable = false)
+    @Builder.Default
+    private Instant updatedAt = Instant.now();
+
+    @PreUpdate
+    public void preUpdate() { this.updatedAt = Instant.now(); }
 }

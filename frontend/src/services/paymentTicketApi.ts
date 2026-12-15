@@ -32,6 +32,28 @@ export interface PaymentDetails {
   createdAt: string;
 }
 
+export interface TeamMemberSummary {
+  studentId: string;
+  name: string;
+  email: string;
+  role: string;
+}
+
+export interface RegistrationPaymentSummary {
+  registrationId: string;
+  hackathonId: string;
+  hackathonTitle: string;
+  teamId: string;
+  teamName: string;
+  registrationStatus: string;
+  registrationFee: number;
+  currency: string;
+  teamLeader: boolean;
+  alreadyPaid: boolean;
+  confirmedPaymentRef?: string;
+  members: TeamMemberSummary[];
+}
+
 export interface StudentTicket {
   id: string;
   ticketCode: string;
@@ -45,6 +67,13 @@ export interface StudentTicket {
 }
 
 export const paymentTicketApi = {
+  getRegistrationSummary: async (registrationId: string) => {
+    const res = await api.get<ApiEnvelope<RegistrationPaymentSummary>>(
+      `/payments/registration/${registrationId}/summary`
+    );
+    return res.data.data;
+  },
+
   createOrder: async (registrationId: string) => {
     const res = await api.post<ApiEnvelope<CreateOrderResponse>>("/payments/orders", {
       registrationId,
@@ -59,6 +88,11 @@ export const paymentTicketApi = {
 
   getPaymentById: async (paymentId: string) => {
     const res = await api.get<ApiEnvelope<PaymentDetails>>(`/payments/${paymentId}`);
+    return res.data.data;
+  },
+
+  getMyPayments: async () => {
+    const res = await api.get<ApiEnvelope<PaymentDetails[]>>("/payments/my");
     return res.data.data;
   },
 
