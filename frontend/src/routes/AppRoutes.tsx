@@ -6,13 +6,26 @@ import CollegeRequest from "../pages/auth/CollegeRequest";
 import StudentProfile from "../pages/StudentProfile";
 import CollegeProfile from "../pages/CollegeProfile";
 import RecoveryPage from "../pages/auth/RecoveryPage";
-import AuthPage from "../pages/auth/AuthPage";
+import LoginRoute from "./LoginRoute";
 import RoleRedirect from "./RoleRedirect";
 import LandingPage from "../pages/auth/LandingPage";
 import CollegeDashboard, { CollegeDirectory } from "../pages/CollegeDashboard";
 import DashboardHome from "../pages/DashboardHome";
 import DashboardLayout from "../layouts/DashboardLayout";
 import ProtectedRoute from "./ProtectedRoute";
+import AuthPage from "../pages/auth/AuthPage";
+
+import HackathonDiscovery from "../pages/hackathons/HackathonDiscovery";
+import HackathonDetails from "../pages/hackathons/HackathonDetails";
+import MyHackathons from "../pages/organizer/MyHackathons";
+import OrganizerModulePlaceholder from "../pages/organizer/OrganizerModulePlaceholder";
+
+import RegisterForHackathon from "../pages/registrations/RegisterForHackathon";
+import MyRegistrations from "../pages/registrations/MyRegistrations";
+
+import MyTeams from "../pages/teams/MyTeams";
+import MyInvitations from "../pages/invitations/MyInvitations";
+import SubmitProject from "../pages/submissions/SubmitProject";
 
 import { TeamPaymentPage } from "../pages/TeamPaymentPage";
 import { StudentTicketPage } from "../pages/StudentTicketPage";
@@ -21,27 +34,50 @@ import { PaymentHistoryPage } from "../pages/PaymentHistoryPage";
 function AppRoutes() {
   return (
     <Routes>
-      {/* Public pages */}
       <Route path="/" element={<LandingPage />} />
 
-      <Route path="/login" element={<AuthPage key="login" />} />
+      {/* Authentication routes */}
+      <Route path="/login" element={<LoginRoute />} />
       <Route path="/register" element={<AuthPage key="register" signup />} />
       <Route path="/forgot-password" element={<RecoveryPage key="forgot" />} />
-      <Route path="/reset-password" element={<RecoveryPage key="reset" reset />} />
+      <Route
+        path="/reset-password"
+        element={<RecoveryPage key="reset" reset />}
+      />
       <Route path="/dashboard" element={<RoleRedirect />} />
 
-      <Route path="/college/register" element={<CollegeRequest key="college" mode="college" />} />
-      <Route path="/college/request" element={<CollegeRequest key="representative" mode="representative" />} />
-      <Route path="/college/status" element={<CollegeRequest key="status" mode="status" />} />
+      {/* College registration routes */}
+      <Route
+        path="/college/register"
+        element={<CollegeRequest key="college" mode="college" />}
+      />
+      <Route
+        path="/college/request"
+        element={<CollegeRequest key="representative" mode="representative" />}
+      />
+      <Route
+        path="/college/status"
+        element={<CollegeRequest key="status" mode="status" />}
+      />
 
-      {/* Student dashboard */}
+      {/* Student routes */}
       <Route element={<ProtectedRoute allowedRoles={["student"]} />}>
-        <Route path="/student/profile" element={
-          <DashboardLayout role="student" title="My Profile"><StudentProfile key="profile" /></DashboardLayout>
-        } />
-        <Route path="/student/profile/edit" element={
-          <DashboardLayout role="student" title="Edit Profile"><StudentProfile edit key="profile/edit" /></DashboardLayout>
-        } />
+        <Route
+          path="/student/profile"
+          element={
+            <DashboardLayout role="student" title="My Profile">
+              <StudentProfile key="profile" />
+            </DashboardLayout>
+          }
+        />
+        <Route
+          path="/student/profile/edit"
+          element={
+            <DashboardLayout role="student" title="Edit Profile">
+              <StudentProfile edit key="profile/edit" />
+            </DashboardLayout>
+          }
+        />
         <Route
           path="/student/dashboard"
           element={
@@ -50,9 +86,55 @@ function AppRoutes() {
             </DashboardLayout>
           }
         />
+        <Route
+          path="/student/registrations"
+          element={
+            <DashboardLayout role="student" title="My Registrations">
+              <MyRegistrations />
+            </DashboardLayout>
+          }
+        />
+        <Route
+          path="/student/teams"
+          element={
+            <DashboardLayout role="student" title="My Teams">
+              <MyTeams />
+            </DashboardLayout>
+          }
+        />
+        <Route
+          path="/student/invitations"
+          element={
+            <DashboardLayout role="student" title="My Invitations">
+              <MyInvitations />
+            </DashboardLayout>
+          }
+        />
+        <Route
+          path="/student/submissions"
+          element={
+            <DashboardLayout role="student" title="Submissions">
+              <SubmitProject />
+            </DashboardLayout>
+          }
+        />
+        <Route
+          path="/student/*"
+          element={<Navigate to="/student/dashboard" replace />}
+        />
       </Route>
 
-      {/* Organizer dashboard */}
+      {/* Public hackathon discovery */}
+      <Route path="/hackathons" element={<HackathonDiscovery />} />
+      <Route path="/hackathons/:id" element={<HackathonDetails />} />
+      <Route element={<ProtectedRoute allowedRoles={["student"]} />}>
+        <Route
+          path="/hackathons/:id/register"
+          element={<RegisterForHackathon />}
+        />
+      </Route>
+
+      {/* Organizer routes */}
       <Route element={<ProtectedRoute allowedRoles={["organizer"]} />}>
         <Route
           path="/organizer/dashboard"
@@ -62,22 +144,122 @@ function AppRoutes() {
             </DashboardLayout>
           }
         />
+        <Route
+          path="/organizer/hackathons"
+          element={
+            <DashboardLayout role="organizer" title="My Hackathons">
+              <MyHackathons />
+            </DashboardLayout>
+          }
+        />
+        <Route
+          path="/organizer/hackathons/teams"
+          element={
+            <DashboardLayout role="organizer" title="Registered Teams">
+              <OrganizerModulePlaceholder title="Registered Teams" />
+            </DashboardLayout>
+          }
+        />
+        <Route
+          path="/organizer/payments"
+          element={
+            <DashboardLayout role="organizer" title="Payments">
+              <OrganizerModulePlaceholder title="Payments" />
+            </DashboardLayout>
+          }
+        />
+        <Route
+          path="/organizer/attendance"
+          element={
+            <DashboardLayout role="organizer" title="Attendance">
+              <OrganizerModulePlaceholder title="Attendance" />
+            </DashboardLayout>
+          }
+        />
+        <Route
+          path="/organizer/submissions"
+          element={
+            <DashboardLayout role="organizer" title="Submissions">
+              <OrganizerModulePlaceholder title="Submissions" />
+            </DashboardLayout>
+          }
+        />
+        <Route
+          path="/organizer/jury"
+          element={
+            <DashboardLayout role="organizer" title="Jury Management">
+              <OrganizerModulePlaceholder title="Jury Management" />
+            </DashboardLayout>
+          }
+        />
+        <Route
+          path="/organizer/evaluation"
+          element={
+            <DashboardLayout role="organizer" title="Evaluation">
+              <OrganizerModulePlaceholder title="Evaluation" />
+            </DashboardLayout>
+          }
+        />
+        <Route
+          path="/organizer/results"
+          element={
+            <DashboardLayout role="organizer" title="Results">
+              <OrganizerModulePlaceholder title="Results" />
+            </DashboardLayout>
+          }
+        />
+        <Route
+          path="/organizer/reports"
+          element={
+            <DashboardLayout role="organizer" title="Reports">
+              <OrganizerModulePlaceholder title="Reports" />
+            </DashboardLayout>
+          }
+        />
       </Route>
 
-      {/* College representative dashboard */}
+      {/* College routes */}
       <Route element={<ProtectedRoute allowedRoles={["college"]} />}>
-        <Route path="/college/students" element={
-          <DashboardLayout key="college-students" role="college" title="Student Directory"><CollegeDirectory /></DashboardLayout>
-        } />
-        <Route path="/college/participation" element={
-          <DashboardLayout key="college-events" role="college" title="Participation"><CollegeDirectory events /></DashboardLayout>
-        } />
-        <Route path="/college/profile" element={
-          <DashboardLayout role="college" title="College Profile"><CollegeProfile key="profile" /></DashboardLayout>
-        } />
-        <Route path="/college/departments" element={
-          <DashboardLayout role="college" title="Departments"><CollegeProfile departments key="departments" /></DashboardLayout>
-        } />
+        <Route
+          path="/college/students"
+          element={
+            <DashboardLayout
+              key="college-students"
+              role="college"
+              title="Student Directory"
+            >
+              <CollegeDirectory />
+            </DashboardLayout>
+          }
+        />
+        <Route
+          path="/college/participation"
+          element={
+            <DashboardLayout
+              key="college-events"
+              role="college"
+              title="Participation"
+            >
+              <CollegeDirectory events />
+            </DashboardLayout>
+          }
+        />
+        <Route
+          path="/college/profile"
+          element={
+            <DashboardLayout role="college" title="College Profile">
+              <CollegeProfile key="profile" />
+            </DashboardLayout>
+          }
+        />
+        <Route
+          path="/college/departments"
+          element={
+            <DashboardLayout role="college" title="Departments">
+              <CollegeProfile departments key="departments" />
+            </DashboardLayout>
+          }
+        />
         <Route
           path="/college/dashboard"
           element={
@@ -88,7 +270,7 @@ function AppRoutes() {
         />
       </Route>
 
-      {/* Jury dashboard */}
+      {/* Jury routes */}
       <Route element={<ProtectedRoute allowedRoles={["jury"]} />}>
         <Route
           path="/jury/dashboard"
@@ -100,20 +282,40 @@ function AppRoutes() {
         />
       </Route>
 
-      {/* Admin dashboard */}
+      {/* Admin routes */}
       <Route element={<ProtectedRoute allowedRoles={["admin"]} />}>
-        <Route path="/admin/users" element={
-          <DashboardLayout key="admin-0" role="admin" title="User management"><AdminDirectory key="users" mode="users" /></DashboardLayout>
-        } />
-        <Route path="/admin/colleges" element={
-          <DashboardLayout key="admin-1" role="admin" title="College records"><AdminDirectory key="colleges" mode="colleges" /></DashboardLayout>
-        } />
-        <Route path="/admin/colleges/verification" element={
-          <DashboardLayout key="admin-2" role="admin" title="Verification"><AdminDirectory key="verification" mode="verification" /></DashboardLayout>
-        } />
-        <Route path="/admin/colleges/:id" element={
-          <DashboardLayout key="admin-3" role="admin" title="College details"><AdminCollege /></DashboardLayout>
-        } />
+        <Route
+          path="/admin/users"
+          element={
+            <DashboardLayout key="admin-0" role="admin" title="User management">
+              <AdminDirectory key="users" mode="users" />
+            </DashboardLayout>
+          }
+        />
+        <Route
+          path="/admin/colleges"
+          element={
+            <DashboardLayout key="admin-1" role="admin" title="College records">
+              <AdminDirectory key="colleges" mode="colleges" />
+            </DashboardLayout>
+          }
+        />
+        <Route
+          path="/admin/colleges/verification"
+          element={
+            <DashboardLayout key="admin-2" role="admin" title="Verification">
+              <AdminDirectory key="verification" mode="verification" />
+            </DashboardLayout>
+          }
+        />
+        <Route
+          path="/admin/colleges/:id"
+          element={
+            <DashboardLayout key="admin-3" role="admin" title="College details">
+              <AdminCollege />
+            </DashboardLayout>
+          }
+        />
         <Route
           path="/admin/dashboard"
           element={
@@ -124,7 +326,6 @@ function AppRoutes() {
         />
       </Route>
 
-      {/* Unknown routes */}
       <Route path="*" element={<Navigate to="/" replace />} />
       
       <Route path="/payments/registration/:registrationId" element={<TeamPaymentPage />} />

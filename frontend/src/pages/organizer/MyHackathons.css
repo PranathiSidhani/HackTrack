@@ -1,0 +1,313 @@
+
+.my-hackathons-page {
+  width: 100%;
+  max-width: 1500px;
+  margin: 0 auto;
+}
+
+.my-hackathons-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 28px;
+}
+
+.my-hackathons-eyebrow {
+  color: var(--color-accent);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+}
+
+.my-hackathons-heading h1 {
+  margin: 9px 0;
+  font-size: clamp(26px, 3vw, 34px);
+  font-weight: 800;
+  letter-spacing: -1px;
+}
+
+.my-hackathons-heading p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.my-hackathons-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 30px;
+}
+
+.my-hackathons-summary-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 13px;
+}
+
+.my-hackathons-summary-card span {
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.my-hackathons-summary-card strong {
+  color: var(--text-primary);
+  font-size: 27px;
+  font-weight: 800;
+}
+
+.my-hackathons-list-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 17px;
+}
+
+.my-hackathons-list-heading h2 {
+  margin: 0 0 5px;
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.my-hackathons-list-heading span {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.my-hackathons-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.my-hackathon-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 20px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 13px;
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.my-hackathon-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--color-accent);
+}
+
+.my-hackathon-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 17px;
+}
+
+.my-hackathon-domain {
+  padding: 6px 9px;
+  color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.my-hackathon-status {
+  padding: 6px 9px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.status-draft {
+  color: var(--color-warning);
+  background: color-mix(in srgb, var(--color-warning) 12%, transparent);
+}
+
+.status-published {
+  color: var(--color-success);
+  background: color-mix(in srgb, var(--color-success) 12%, transparent);
+}
+
+.status-cancelled {
+  color: var(--color-error);
+  background: color-mix(in srgb, var(--color-error) 12%, transparent);
+}
+
+.status-completed {
+  color: var(--text-secondary);
+  background: var(--bg-primary);
+}
+
+.my-hackathon-card h3 {
+  margin: 0 0 9px;
+  color: var(--text-primary);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.my-hackathon-description {
+  display: -webkit-box;
+  min-height: 60px;
+  margin: 0 0 18px;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.6;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+}
+
+.my-hackathon-details {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding: 15px 0;
+  border-top: 1px solid var(--border-color);
+}
+
+.my-hackathon-details span {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.my-hackathon-details svg {
+  flex-shrink: 0;
+  color: var(--color-accent);
+}
+
+.my-hackathon-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-color);
+}
+
+.my-hackathon-footer > div:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.my-hackathon-footer > div:first-child span {
+  color: var(--text-secondary);
+  font-size: 10px;
+}
+
+.my-hackathon-footer strong {
+  color: var(--text-primary);
+  font-size: 15px;
+}
+
+.my-hackathon-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.my-hackathon-actions button {
+  padding: 9px 12px;
+  border: none;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.my-hackathon-publish {
+  color: #FFFFFF;
+  background: var(--color-primary);
+}
+
+.my-hackathon-cancel {
+  color: var(--color-error);
+  background: color-mix(in srgb, var(--color-error) 12%, transparent);
+}
+
+.my-hackathon-actions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.my-hackathons-message {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 230px;
+  gap: 10px;
+  padding: 25px;
+  color: var(--text-secondary);
+  text-align: center;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 13px;
+}
+
+.my-hackathons-message h3,
+.my-hackathons-message p {
+  margin: 0;
+}
+
+.my-hackathons-message h3 {
+  color: var(--text-primary);
+}
+
+.my-hackathons-message button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 14px;
+  color: #FFFFFF;
+  background: var(--color-primary);
+  border: none;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.my-hackathons-empty svg {
+  color: var(--color-accent);
+}
+
+.my-hackathons-error {
+  color: var(--color-error);
+}
+
+@media (max-width: 1100px) {
+  .my-hackathons-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .my-hackathons-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 650px) {
+  .my-hackathons-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .my-hackathons-heading h1 {
+    font-size: 25px;
+  }
+}
+
+@media (max-width: 420px) {
+  .my-hackathons-summary {
+    grid-template-columns: 1fr;
+  }
+}

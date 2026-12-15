@@ -1,0 +1,63 @@
+
+.organizer-module-page {
+  width: 100%;
+  max-width: 1500px;
+  margin: 0 auto;
+}
+
+.organizer-module-eyebrow {
+  color: var(--color-accent);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+}
+
+.organizer-module-page h1 {
+  margin: 9px 0 28px;
+  color: var(--text-primary);
+  font-size: clamp(26px, 3vw, 34px);
+  font-weight: 800;
+  letter-spacing: -1px;
+}
+
+.organizer-module-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 300px;
+  padding: 35px;
+  text-align: center;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+}
+
+.organizer-module-card > svg {
+  margin-bottom: 15px;
+  color: var(--color-accent);
+}
+
+.organizer-module-card h2 {
+  margin: 0 0 10px;
+  color: var(--text-primary);
+  font-size: 20px;
+}
+
+.organizer-module-card p {
+  max-width: 430px;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.organizer-module-status {
+  margin-top: 20px;
+  padding: 8px 13px;
+  color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 700;
+}
