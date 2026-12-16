@@ -2,13 +2,16 @@ package com.hacktrack.payment.service;
 
 import com.hacktrack.payment.dto.PaymentTicketDtos.*;
 import com.hacktrack.payment.entity.*;
+import com.hacktrack.payment.integration.TicketAttendanceIntegrationPort;
+import com.hacktrack.payment.integration.TicketAttendanceIntegrationPort.CheckpointValidationOutcome;
+import com.hacktrack.payment.integration.TicketAttendanceIntegrationPort.QrAttendanceCheckInCommand;
 import com.hacktrack.payment.repository.*;
 import com.hacktrack.payment.util.PaymentCryptoUtil;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
@@ -50,6 +53,9 @@ public class PaymentAndTicketService {
     @Autowired(required = false)
     private TransactionTemplate txTemplate;
 
+    @Autowired(required = false)
+    private TicketAttendanceIntegrationPort attendancePort;
+
     public PaymentAndTicketService(
             PaymentOrderRepository orderRepo,
             PaymentTransactionRepository txRepo,
@@ -69,6 +75,10 @@ public class PaymentAndTicketService {
         this.razorpayGateway = razorpayGateway;
         this.failureStateService = failureStateService;
         this.objectMapper = objectMapper;
+    }
+
+    public void setAttendancePort(TicketAttendanceIntegrationPort attendancePort) {
+        this.attendancePort = attendancePort;
     }
 
     @Transactional(readOnly = true)
@@ -200,7 +210,8 @@ public class PaymentAndTicketService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Missing Razorpay payment verification fields");
         }
 
-        PaymentOrder order = orderRepo.findByRazorpayOrderId(req.razorpayOrderId()).or(() -> txTemplate == null ? orderRepo.findByRazorpayOrderIdForUpdate(req.razorpayOrderId()) : Optional.empty())
+        PaymentOrder order = orderRepo.findByRazorpayOrderId(req.razorpayOrderId())
+                .or(() -> txTemplate == null ? orderRepo.findByRazorpayOrderIdForUpdate(req.razorpayOrderId()) : Optional.empty())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Payment order not found"));
 
         if (!order.getInitiatedByStudentId().equals(studentId)) {
@@ -233,14 +244,9 @@ public class PaymentAndTicketService {
                 razorpayKeySecret
         );
 
+        // Reject invalid client signatures WITHOUT mutating the legitimate order to FAILED
+        // and WITHOUT persisting unverified client-supplied payment IDs into payment_transactions.
         if (!PaymentCryptoUtil.constantTimeEquals(expectedSig, req.razorpaySignature())) {
-            failureStateService.recordOrderFailure(
-                    order.getId(),
-                    req.razorpayPaymentId(),
-                    req.razorpaySignature(),
-                    "FRONTEND_VERIFY",
-                    "Invalid Razorpay signature"
-            );
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Payment signature verification failed");
         }
 
@@ -253,37 +259,22 @@ public class PaymentAndTicketService {
 
         if (fetchedPayment.id() != null && !fetchedPayment.id().isBlank()
                 && !req.razorpayPaymentId().equals(fetchedPayment.id())) {
-            failureStateService.recordOrderFailure(
-                    order.getId(),
-                    req.razorpayPaymentId(),
-                    req.razorpaySignature(),
-                    "FRONTEND_VERIFY",
-                    "Payment ID mismatch with gateway response"
-            );
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Razorpay payment ID mismatch");
         }
 
-        try {
-            validateAmountCurrencyAndOrder(order, fetchedPayment.orderId(), fetchedPayment.amountPaise(), fetchedPayment.currency());
-        } catch (ResponseStatusException mismatch) {
-            failureStateService.recordOrderFailure(
-                    order.getId(),
-                    req.razorpayPaymentId(),
-                    req.razorpaySignature(),
-                    "FRONTEND_VERIFY",
-                    mismatch.getReason()
-            );
-            throw mismatch;
-        }
+        // Verify order, amount, and currency match before attributing any gateway state to this order
+        validateAmountCurrencyAndOrder(order, fetchedPayment.orderId(), fetchedPayment.amountPaise(), fetchedPayment.currency());
 
         if (!"captured".equalsIgnoreCase(fetchedPayment.status())) {
-            failureStateService.recordOrderFailure(
-                    order.getId(),
-                    req.razorpayPaymentId(),
-                    req.razorpaySignature(),
-                    "FRONTEND_VERIFY",
-                    "Gateway payment status is '" + fetchedPayment.status() + "', expected 'captured'"
-            );
+            if ("failed".equalsIgnoreCase(fetchedPayment.status())) {
+                failureStateService.recordOrderFailure(
+                        order.getId(),
+                        req.razorpayPaymentId(),
+                        req.razorpaySignature(),
+                        "FRONTEND_VERIFY",
+                        "Gateway confirmed payment status 'failed'"
+                );
+            }
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Payment is not captured at Razorpay (status: " + fetchedPayment.status() + ")");
         }
@@ -345,8 +336,10 @@ public class PaymentAndTicketService {
                     .or(() -> txTemplate == null ? orderRepo.findByRazorpayOrderIdForUpdate(razorpayOrderId) : Optional.empty())
                     .orElse(null);
             if (order == null) {
+                // Return 503 Service Unavailable (non-2xx) so Razorpay triggers automatic retries
+                // instead of treating a 2xx response as permanently acknowledged.
                 String msg = "Payment order not yet available for razorpayOrderId=" + razorpayOrderId;
-                throw new ResponseStatusException(HttpStatus.ACCEPTED, msg);
+                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, msg);
             }
 
             if ("payment.captured".equals(eventType)) {
@@ -369,7 +362,7 @@ public class PaymentAndTicketService {
                 if (txTemplate != null) {
                     txTemplate.executeWithoutResult(s -> {
                         PaymentOrder lockedOrder = orderRepo.findByRazorpayOrderIdForUpdate(razorpayOrderId)
-                                .orElseThrow(() -> new ResponseStatusException(HttpStatus.ACCEPTED, "Order disappeared"));
+                                .orElseThrow(() -> new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Order disappeared"));
                         finalizePaidOrder(lockedOrder, razorpayPaymentId, null, "WEBHOOK");
                         PaymentWebhookEvent lockedEvt = webhookRepo.findByEventIdForUpdate(eventId).orElse(webhookEvent);
                         if (lockedEvt != null) {
@@ -391,39 +384,9 @@ public class PaymentAndTicketService {
                     String reason = paymentEntity.path("error_description").asString("Payment failed via webhook");
                     failureStateService.recordOrderFailure(order.getId(), razorpayPaymentId, null, "WEBHOOK", reason);
                 }
-                if (txTemplate != null) {
-                    txTemplate.executeWithoutResult(s -> {
-                        PaymentWebhookEvent lockedEvt = webhookRepo.findByEventIdForUpdate(eventId).orElse(webhookEvent);
-                        if (lockedEvt != null) {
-                            lockedEvt.setStatus("PROCESSED");
-                            lockedEvt.setErrorMessage(null);
-                            lockedEvt.setProcessedAt(Instant.now());
-                            webhookRepo.save(lockedEvt);
-                        }
-                    });
-                } else {
-                    webhookEvent.setStatus("PROCESSED");
-                    webhookEvent.setErrorMessage(null);
-                    webhookEvent.setProcessedAt(Instant.now());
-                    webhookRepo.save(webhookEvent);
-                }
+                markWebhookEventProcessed(eventId, webhookEvent);
             } else {
-                if (txTemplate != null) {
-                    txTemplate.executeWithoutResult(s -> {
-                        PaymentWebhookEvent lockedEvt = webhookRepo.findByEventIdForUpdate(eventId).orElse(webhookEvent);
-                        if (lockedEvt != null) {
-                            lockedEvt.setStatus("PROCESSED");
-                            lockedEvt.setErrorMessage(null);
-                            lockedEvt.setProcessedAt(Instant.now());
-                            webhookRepo.save(lockedEvt);
-                        }
-                    });
-                } else {
-                    webhookEvent.setStatus("PROCESSED");
-                    webhookEvent.setErrorMessage(null);
-                    webhookEvent.setProcessedAt(Instant.now());
-                    webhookRepo.save(webhookEvent);
-                }
+                markWebhookEventProcessed(eventId, webhookEvent);
             }
         } catch (ResponseStatusException e) {
             if (webhookEvent == null || !"PROCESSED".equals(webhookEvent.getStatus())) {
@@ -433,6 +396,25 @@ public class PaymentAndTicketService {
         } catch (Exception e) {
             failureStateService.recordWebhookFailure(eventId, eventType, razorpayOrderId, razorpayPaymentId, rawBody, e.getMessage());
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Webhook processing failed");
+        }
+    }
+
+    private void markWebhookEventProcessed(String eventId, PaymentWebhookEvent fallbackEvent) {
+        if (txTemplate != null) {
+            txTemplate.executeWithoutResult(s -> {
+                PaymentWebhookEvent lockedEvt = webhookRepo.findByEventIdForUpdate(eventId).orElse(fallbackEvent);
+                if (lockedEvt != null) {
+                    lockedEvt.setStatus("PROCESSED");
+                    lockedEvt.setErrorMessage(null);
+                    lockedEvt.setProcessedAt(Instant.now());
+                    webhookRepo.save(lockedEvt);
+                }
+            });
+        } else if (fallbackEvent != null) {
+            fallbackEvent.setStatus("PROCESSED");
+            fallbackEvent.setErrorMessage(null);
+            fallbackEvent.setProcessedAt(Instant.now());
+            webhookRepo.save(fallbackEvent);
         }
     }
 
@@ -463,108 +445,141 @@ public class PaymentAndTicketService {
                     .updatedAt(Instant.now())
                     .build());
         } catch (DataIntegrityViolationException concurrentInsert) {
-            PaymentWebhookEvent locked = webhookRepo.findByEventIdForUpdate(eventId)
-                    .orElseThrow(() -> concurrentInsert);
-            if (!"PROCESSED".equals(locked.getStatus())) {
-                locked.setAttemptCount(locked.getAttemptCount() + 1);
-                locked.setStatus("RECEIVED");
-                return webhookRepo.saveAndFlush(locked);
+            PaymentWebhookEvent existing = webhookRepo.findByEventIdForUpdate(eventId)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "Concurrent webhook delivery"));
+            if (!"PROCESSED".equals(existing.getStatus())) {
+                existing.setAttemptCount(existing.getAttemptCount() + 1);
+                existing.setStatus("RECEIVED");
+                existing.setErrorMessage(null);
+                return webhookRepo.saveAndFlush(existing);
             }
-            return locked;
+            return existing;
         }
     }
 
-    private void validateAmountCurrencyAndOrder(PaymentOrder order, String actualOrderId, long actualAmountPaise, String actualCurrency) {
-        if (actualOrderId != null && !actualOrderId.isBlank() && !order.getRazorpayOrderId().equals(actualOrderId)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Payment order ID mismatch");
+    private void validateAmountCurrencyAndOrder(
+            PaymentOrder order,
+            String gatewayOrderId,
+            long gatewayAmountPaise,
+            String gatewayCurrency) {
+        if (gatewayOrderId == null || !order.getRazorpayOrderId().equals(gatewayOrderId)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Payment does not belong to the expected Razorpay order");
         }
-        if (actualAmountPaise != order.getAmountPaise()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Captured payment amount does not match order amount");
+        if (gatewayAmountPaise != order.getAmountPaise()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Payment amount mismatch: expected " + order.getAmountPaise() + " paise, got " + gatewayAmountPaise);
         }
-        String expectedCurrency = order.getCurrency().trim().toUpperCase();
-        String receivedCurrency = actualCurrency == null ? "" : actualCurrency.trim().toUpperCase();
-        if (!expectedCurrency.equals(receivedCurrency)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Captured payment currency does not match order currency");
+        if (gatewayCurrency == null || !order.getCurrency().trim().equalsIgnoreCase(gatewayCurrency.trim())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Payment currency mismatch: expected " + order.getCurrency().trim() + ", got " + gatewayCurrency);
         }
     }
 
-    private void finalizePaidOrder(PaymentOrder order, String razorpayPaymentId, String signature, String source) {
-        PaymentTransaction tx = txRepo.findByRazorpayPaymentId(razorpayPaymentId).orElseGet(() -> {
-            try {
-                return txRepo.saveAndFlush(PaymentTransaction.builder()
-                        .paymentOrderId(order.getId())
-                        .registrationId(order.getRegistrationId())
-                        .razorpayPaymentId(razorpayPaymentId)
-                        .razorpayOrderId(order.getRazorpayOrderId())
-                        .razorpaySignature(signature)
-                        .amountPaise(order.getAmountPaise())
-                        .currency(order.getCurrency().trim())
-                        .status("CAPTURED")
-                        .verifiedVia(source)
-                        .createdAt(Instant.now())
-                        .build());
-            } catch (DataIntegrityViolationException concurrentInsert) {
-                return txRepo.findByRazorpayPaymentId(razorpayPaymentId)
-                        .orElseThrow(() -> concurrentInsert);
+    private void finalizePaidOrder(PaymentOrder order, String paymentId, String signature, String verifiedVia) {
+        Optional<PaymentTransaction> existingTxOpt = txRepo.findByRazorpayPaymentId(paymentId);
+        if (existingTxOpt.isPresent()) {
+            PaymentTransaction existingTx = existingTxOpt.get();
+            if (!existingTx.getPaymentOrderId().equals(order.getId())
+                    || !existingTx.getRegistrationId().equals(order.getRegistrationId())) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Payment ID already bound to another order");
             }
-        });
-
-        if (!tx.getPaymentOrderId().equals(order.getId()) || !tx.getRegistrationId().equals(order.getRegistrationId())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Transaction belongs to another order or registration");
+            if (!"CAPTURED".equals(existingTx.getStatus())) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Existing payment transaction is not CAPTURED");
+            }
+            if (!"PAID".equals(order.getStatus())) {
+                order.setStatus("PAID");
+                orderRepo.save(order);
+            }
+            lookupRepo.markRegistrationConfirmed(order.getRegistrationId());
+            issueTicketsForTeam(order.getRegistrationId(), existingTx.getId());
+            return;
         }
 
-        if (!"CAPTURED".equals(tx.getStatus())) {
-            tx.setStatus("CAPTURED");
-            tx.setFailureReason(null);
-            tx.setVerifiedVia(source);
-            if (signature != null) {
-                tx.setRazorpaySignature(signature);
+        if ("PAID".equals(order.getStatus())) {
+            PaymentTransaction capturedTx = txRepo.findByRegistrationIdOrderByCreatedAtDesc(order.getRegistrationId()).stream()
+                    .filter(tx -> tx.getPaymentOrderId().equals(order.getId()) && "CAPTURED".equals(tx.getStatus()))
+                    .findFirst()
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "Order already paid with another payment"));
+            lookupRepo.markRegistrationConfirmed(order.getRegistrationId());
+            issueTicketsForTeam(order.getRegistrationId(), capturedTx.getId());
+            return;
+        }
+
+        PaymentTransaction savedTx;
+        try {
+            savedTx = txRepo.saveAndFlush(PaymentTransaction.builder()
+                    .paymentOrderId(order.getId())
+                    .registrationId(order.getRegistrationId())
+                    .razorpayPaymentId(paymentId)
+                    .razorpayOrderId(order.getRazorpayOrderId())
+                    .razorpaySignature(signature)
+                    .amountPaise(order.getAmountPaise())
+                    .currency(order.getCurrency().trim().toUpperCase())
+                    .status("CAPTURED")
+                    .verifiedVia(verifiedVia)
+                    .createdAt(Instant.now())
+                    .build());
+        } catch (DataIntegrityViolationException concurrentTx) {
+            PaymentTransaction concurrent = txRepo.findByRazorpayPaymentId(paymentId)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "Concurrent payment verification conflict"));
+            if (!concurrent.getPaymentOrderId().equals(order.getId()) || !"CAPTURED".equals(concurrent.getStatus())) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Payment ID conflict during concurrent verification");
             }
-            txRepo.save(tx);
+            savedTx = concurrent;
         }
 
         order.setStatus("PAID");
         orderRepo.save(order);
 
         lookupRepo.markRegistrationConfirmed(order.getRegistrationId());
+        issueTicketsForTeam(order.getRegistrationId(), savedTx.getId());
+    }
 
-        var ctx = lookupRepo.findRegistrationContext(order.getRegistrationId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Registration not found"));
+    private void issueTicketsForTeam(UUID registrationId, UUID transactionId) {
+        var ctx = lookupRepo.findRegistrationContext(registrationId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Registration not found for ticket generation"));
 
-        List<UUID> memberStudentIds = lookupRepo.findTeamMemberStudentIds(ctx.teamId());
-
-        for (UUID memberStudentId : memberStudentIds) {
-            boolean alreadyIssued = ticketRepo
-                    .findFirstByRegistrationIdAndStudentIdAndStatusIn(
-                            order.getRegistrationId(),
-                            memberStudentId,
-                            List.of("ACTIVE", "CHECKED_IN")
-                    )
-                    .isPresent();
-            if (!alreadyIssued) {
-                issueSingleTicket(order.getRegistrationId(), ctx.hackathonId(), memberStudentId, tx.getId(), 1);
+        List<UUID> memberIds = lookupRepo.findTeamMemberStudentIds(ctx.teamId());
+        for (UUID memberStudentId : memberIds) {
+            var existingTicket = ticketRepo.findFirstByRegistrationIdAndStudentIdAndStatusIn(
+                    registrationId, memberStudentId, List.of("ACTIVE", "CHECKED_IN")
+            );
+            if (existingTicket.isPresent()) {
+                continue;
             }
+
+            String ticketCode = generateUniqueTicketCode();
+            int version = 1;
+            String rawToken = buildOpaqueToken(ticketCode, memberStudentId, registrationId, version);
+            String tokenHash = PaymentCryptoUtil.sha256Hex(rawToken);
+
+            ticketRepo.save(QrTicket.builder()
+                    .ticketCode(ticketCode)
+                    .tokenHash(tokenHash)
+                    .tokenVersion(version)
+                    .registrationId(registrationId)
+                    .hackathonId(ctx.hackathonId())
+                    .studentId(memberStudentId)
+                    .paymentTransactionId(transactionId)
+                    .status("ACTIVE")
+                    .createdAt(Instant.now())
+                    .build());
         }
     }
 
-    private QrTicket issueSingleTicket(UUID registrationId, UUID hackathonId, UUID studentId, UUID txId, int version) {
-        byte[] randomBytes = new byte[6];
-        SECURE_RANDOM.nextBytes(randomBytes);
-        String ticketCode = "HT-" + HexFormat.of().withUpperCase().formatHex(randomBytes);
-        String opaqueToken = buildOpaqueToken(ticketCode, studentId, registrationId, version);
-        String tokenHash = PaymentCryptoUtil.sha256Hex(opaqueToken);
-
-        return ticketRepo.save(QrTicket.builder()
-                .ticketCode(ticketCode)
-                .tokenHash(tokenHash)
-                .tokenVersion(version)
-                .registrationId(registrationId)
-                .hackathonId(hackathonId)
-                .studentId(studentId)
-                .paymentTransactionId(txId)
-                .status("ACTIVE")
-                .createdAt(Instant.now())
-                .build());
+    private String generateUniqueTicketCode() {
+        String chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+        for (int attempt = 0; attempt < 10; attempt++) {
+            StringBuilder sb = new StringBuilder("HT-");
+            for (int i = 0; i < 8; i++) {
+                sb.append(chars.charAt(SECURE_RANDOM.nextInt(chars.length())));
+            }
+            String candidate = sb.toString();
+            if (ticketRepo.findByTicketCode(candidate).isEmpty()) {
+                return candidate;
+            }
+        }
+        return "HT-" + UUID.randomUUID().toString().replace("-", "").substring(0, 10).toUpperCase();
     }
 
     @Transactional
@@ -573,54 +588,72 @@ public class PaymentAndTicketService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Ticket not found"));
 
         if (!existing.getStudentId().equals(studentId)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Not authorized to regenerate this ticket");
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You can only regenerate your own ticket");
         }
+
         if ("CHECKED_IN".equals(existing.getStatus())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Cannot regenerate an already checked-in ticket");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Checked-in tickets cannot be regenerated");
         }
+
         if (!"ACTIVE".equals(existing.getStatus())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Only an active ticket can be regenerated");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only ACTIVE tickets can be regenerated");
         }
 
         existing.setStatus("REVOKED");
         existing.setRevokedReason("Regenerated by student");
-        ticketRepo.saveAndFlush(existing);
+        ticketRepo.save(existing);
 
-        QrTicket replacement = issueSingleTicket(
-                existing.getRegistrationId(),
-                existing.getHackathonId(),
-                existing.getStudentId(),
-                existing.getPaymentTransactionId(),
-                existing.getTokenVersion() + 1
-        );
+        int nextVersion = existing.getTokenVersion() + 1;
+        String newCode = generateUniqueTicketCode();
+        String newToken = buildOpaqueToken(newCode, studentId, existing.getRegistrationId(), nextVersion);
+        String newHash = PaymentCryptoUtil.sha256Hex(newToken);
+
+        QrTicket replacement = ticketRepo.save(QrTicket.builder()
+                .ticketCode(newCode)
+                .tokenHash(newHash)
+                .tokenVersion(nextVersion)
+                .registrationId(existing.getRegistrationId())
+                .hackathonId(existing.getHackathonId())
+                .studentId(studentId)
+                .paymentTransactionId(existing.getPaymentTransactionId())
+                .status("ACTIVE")
+                .createdAt(Instant.now())
+                .build());
+
         return toTicketResponse(replacement);
     }
 
-    @Transactional
-    public TicketScanResponse scanAndValidateTicket(
-            TicketScanRequest req,
-            UUID validatorUserId,
-            boolean checkIn) {
+    public TicketScanResponse scanAndValidateTicket(TicketScanRequest req, UUID validatorUserId, boolean checkIn) {
+        if (txTemplate != null) {
+            return txTemplate.execute(status -> executeScanAndValidateTicket(req, validatorUserId, checkIn));
+        }
+        return executeScanAndValidateTicket(req, validatorUserId, checkIn);
+    }
+
+    private TicketScanResponse executeScanAndValidateTicket(TicketScanRequest req, UUID validatorUserId, boolean checkIn) {
         Instant now = Instant.now();
         if (req == null || req.qrToken() == null || req.qrToken().isBlank()) {
-            logValidation(null, null, validatorUserId, null, null, null,
-                    req != null ? req.checkpointId() : null, "INVALID_TOKEN", "Blank QR token", now);
-            return new TicketScanResponse(false, "INVALID_TOKEN", null, null, null, null, null,
-                    req != null ? req.checkpointId() : null, validatorUserId, null, now, "QR token is required");
+            logValidation(null, null, validatorUserId, null, null,
+                    null, req != null ? req.checkpointId() : null,
+                    "INVALID_TOKEN", "Empty QR token submitted (hackathonId=" + (req != null ? req.hackathonId() : null) + ")", now);
+            return new TicketScanResponse(false, "INVALID_TOKEN", null, null, null, null,
+                    req != null ? req.hackathonId() : null, req != null ? req.checkpointId() : null,
+                    validatorUserId, null, now, "QR token is required");
         }
 
         String rawToken = req.qrToken().trim();
         String tokenHash = PaymentCryptoUtil.sha256Hex(rawToken);
-        Optional<QrTicket> opt = ticketRepo.findByTokenHashForUpdate(tokenHash);
 
-        if (opt.isEmpty()) {
-            logValidation(null, tokenHash, validatorUserId, null, null, null,
-                    req.checkpointId(), "TICKET_NOT_FOUND", "No ticket matches submitted token", now);
-            return new TicketScanResponse(false, "TICKET_NOT_FOUND", null, null, null, null, null,
-                    req.checkpointId(), validatorUserId, null, now, "QR ticket not found");
+        Optional<QrTicket> ticketOpt = ticketRepo.findByTokenHashForUpdate(tokenHash);
+        if (ticketOpt.isEmpty()) {
+            logValidation(null, tokenHash, validatorUserId, null, null,
+                    null, req.checkpointId(),
+                    "INVALID_TOKEN", "No ticket matches submitted token hash (hackathonId=" + req.hackathonId() + ")", now);
+            return new TicketScanResponse(false, "INVALID_TOKEN", null, null, null, null,
+                    req.hackathonId(), req.checkpointId(), validatorUserId, null, now, "Invalid or unrecognized QR ticket");
         }
 
-        QrTicket ticket = opt.get();
+        QrTicket ticket = ticketOpt.get();
 
         String expectedToken = buildOpaqueToken(
                 ticket.getTicketCode(),
@@ -644,6 +677,26 @@ public class PaymentAndTicketService {
                     req.checkpointId(), validatorUserId, ticket.getCheckedInAt(), now, "Ticket is not valid for this hackathon");
         }
 
+        // Validate checkpoint existence, hackathon ownership, ACTIVE status, and active time window
+        if (attendancePort != null && (checkIn || req.checkpointId() != null)) {
+            CheckpointValidationOutcome cpOutcome = attendancePort.validateCheckpoint(
+                    req.checkpointId(), ticket.getHackathonId(), now
+            );
+            if (!cpOutcome.valid()) {
+                logValidation(ticket.getId(), tokenHash, validatorUserId, ticket.getStudentId(), ticket.getStudentId(),
+                        ticket.getHackathonId(), req.checkpointId(), cpOutcome.code(), cpOutcome.message(), now);
+                return new TicketScanResponse(false, cpOutcome.code(), ticket.getId(), ticket.getTicketCode(),
+                        ticket.getStudentId(), ticket.getRegistrationId(), ticket.getHackathonId(),
+                        req.checkpointId(), validatorUserId, ticket.getCheckedInAt(), now, cpOutcome.message());
+            }
+        } else if (checkIn && req.checkpointId() == null) {
+            logValidation(ticket.getId(), tokenHash, validatorUserId, ticket.getStudentId(), ticket.getStudentId(),
+                    ticket.getHackathonId(), null, "INVALID_CHECKPOINT", "checkpointId is required for check-in", now);
+            return new TicketScanResponse(false, "INVALID_CHECKPOINT", ticket.getId(), ticket.getTicketCode(),
+                    ticket.getStudentId(), ticket.getRegistrationId(), ticket.getHackathonId(),
+                    null, validatorUserId, ticket.getCheckedInAt(), now, "checkpointId is required for check-in");
+        }
+
         PaymentTransaction tx = txRepo.findById(ticket.getPaymentTransactionId()).orElse(null);
         var regCtxOpt = lookupRepo.findRegistrationContext(ticket.getRegistrationId());
         if (tx == null || !"CAPTURED".equals(tx.getStatus())
@@ -658,34 +711,58 @@ public class PaymentAndTicketService {
                     req.checkpointId(), validatorUserId, ticket.getCheckedInAt(), now, "Payment or registration is not confirmed");
         }
 
-        if ("REVOKED".equals(ticket.getStatus())) {
-            logValidation(ticket.getId(), tokenHash, validatorUserId, ticket.getStudentId(), ticket.getStudentId(),
-                    ticket.getHackathonId(), req.checkpointId(), "TICKET_REVOKED", "Ticket was revoked", now);
-            return new TicketScanResponse(false, "TICKET_REVOKED", ticket.getId(), ticket.getTicketCode(),
-                    ticket.getStudentId(), ticket.getRegistrationId(), ticket.getHackathonId(),
-                    req.checkpointId(), validatorUserId, ticket.getCheckedInAt(), now, "Ticket has been revoked");
-        }
+        // Strict ACTIVE status requirement: explicitly reject CHECKED_IN, REVOKED, EXPIRED, INACTIVE, FAILED, or any other status
+        String currentStatus = ticket.getStatus();
+        if (!"ACTIVE".equals(currentStatus)) {
+            String resultCode;
+            String rejectMsg;
+            if ("CHECKED_IN".equals(currentStatus)) {
+                resultCode = "ALREADY_CHECKED_IN";
+                rejectMsg = "Ticket has already been checked in";
+            } else if ("REVOKED".equals(currentStatus)) {
+                resultCode = "TICKET_REVOKED";
+                rejectMsg = "Ticket has been revoked";
+            } else if ("EXPIRED".equals(currentStatus)) {
+                resultCode = "TICKET_EXPIRED";
+                rejectMsg = "Ticket has expired";
+            } else if ("INACTIVE".equals(currentStatus)) {
+                resultCode = "TICKET_INACTIVE";
+                rejectMsg = "Ticket is inactive";
+            } else if ("FAILED".equals(currentStatus)) {
+                resultCode = "TICKET_FAILED";
+                rejectMsg = "Ticket is in FAILED state";
+            } else {
+                resultCode = "INVALID_TICKET_STATUS";
+                rejectMsg = "Ticket status '" + currentStatus + "' is not ACTIVE";
+            }
 
-        if ("EXPIRED".equals(ticket.getStatus())) {
             logValidation(ticket.getId(), tokenHash, validatorUserId, ticket.getStudentId(), ticket.getStudentId(),
-                    ticket.getHackathonId(), req.checkpointId(), "TICKET_EXPIRED", "Ticket has expired", now);
-            return new TicketScanResponse(false, "TICKET_EXPIRED", ticket.getId(), ticket.getTicketCode(),
+                    ticket.getHackathonId(), req.checkpointId(), resultCode, rejectMsg, now);
+            return new TicketScanResponse(false, resultCode, ticket.getId(), ticket.getTicketCode(),
                     ticket.getStudentId(), ticket.getRegistrationId(), ticket.getHackathonId(),
-                    req.checkpointId(), validatorUserId, ticket.getCheckedInAt(), now, "Ticket has expired");
-        }
-
-        if ("CHECKED_IN".equals(ticket.getStatus())) {
-            logValidation(ticket.getId(), tokenHash, validatorUserId, ticket.getStudentId(), ticket.getStudentId(),
-                    ticket.getHackathonId(), req.checkpointId(), "ALREADY_CHECKED_IN", "Duplicate check-in attempt", now);
-            return new TicketScanResponse(false, "ALREADY_CHECKED_IN", ticket.getId(), ticket.getTicketCode(),
-                    ticket.getStudentId(), ticket.getRegistrationId(), ticket.getHackathonId(),
-                    req.checkpointId(), validatorUserId, ticket.getCheckedInAt(), now, "Ticket has already been checked in");
+                    req.checkpointId(), validatorUserId, ticket.getCheckedInAt(), now, rejectMsg);
         }
 
         if (checkIn) {
             ticket.setStatus("CHECKED_IN");
             ticket.setCheckedInAt(now);
             ticketRepo.saveAndFlush(ticket);
+
+            if (attendancePort != null) {
+                attendancePort.recordQrCheckIn(new QrAttendanceCheckInCommand(
+                        ticket.getId(),
+                        ticket.getTicketCode(),
+                        ticket.getStudentId(),
+                        ticket.getRegistrationId(),
+                        ticket.getHackathonId(),
+                        req.checkpointId(),
+                        "QR_CHECK_IN",
+                        now,
+                        "VERIFIED",
+                        validatorUserId
+                ));
+            }
+
             logValidation(ticket.getId(), tokenHash, validatorUserId, ticket.getStudentId(), ticket.getStudentId(),
                     ticket.getHackathonId(), req.checkpointId(), "VALID", "Checked in successfully", now);
             return new TicketScanResponse(true, "VALID", ticket.getId(), ticket.getTicketCode(),

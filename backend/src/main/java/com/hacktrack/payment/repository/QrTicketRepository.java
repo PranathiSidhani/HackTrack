@@ -25,4 +25,6 @@ public interface QrTicketRepository extends JpaRepository<QrTicket, UUID> {
     Optional<QrTicket> findFirstByRegistrationIdAndStudentIdAndStatusIn(UUID registrationId, UUID studentId, List<String> statuses);
     List<QrTicket> findByStudentIdOrderByCreatedAtDesc(UUID studentId);
     List<QrTicket> findByRegistrationIdOrderByCreatedAtAsc(UUID registrationId);
+
+    java.util.Optional<com.hacktrack.payment.entity.QrTicket> findByTicketCode(String ticketCode);
 }
