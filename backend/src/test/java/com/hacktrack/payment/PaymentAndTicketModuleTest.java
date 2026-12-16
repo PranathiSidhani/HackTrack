@@ -4,6 +4,7 @@ import com.hacktrack.payment.controller.PaymentController;
 import com.hacktrack.payment.controller.TicketController;
 import com.hacktrack.payment.dto.PaymentTicketDtos.*;
 import com.hacktrack.payment.entity.*;
+import com.hacktrack.payment.integration.DefaultTicketAttendanceIntegrationAdapter;
 import com.hacktrack.payment.integration.TicketAttendanceIntegrationPort;
 import com.hacktrack.payment.integration.TicketAttendanceIntegrationPort.CheckpointValidationOutcome;
 import com.hacktrack.payment.repository.*;
@@ -471,5 +472,24 @@ class PaymentAndTicketModuleTest {
 
         Method checkInMethod = TicketController.class.getMethod("checkInTicket", TicketScanRequest.class, org.springframework.security.core.Authentication.class);
         assertEquals("hasAnyRole('ORGANIZER', 'ADMIN')", checkInMethod.getAnnotation(PreAuthorize.class).value());
+    }
+
+    @Test
+    void defaultAttendanceAdapterFailsClosedWith503WhenTablesAreMissing() {
+        org.springframework.jdbc.core.JdbcTemplate jdbc = mock(org.springframework.jdbc.core.JdbcTemplate.class);
+        when(jdbc.queryForObject(eq("SELECT to_regclass(?)"), eq(String.class), any())).thenReturn(null);
+
+        DefaultTicketAttendanceIntegrationAdapter realAdapter = new DefaultTicketAttendanceIntegrationAdapter(jdbc);
+
+        ResponseStatusException cpEx = assertThrows(ResponseStatusException.class,
+                () -> realAdapter.validateCheckpoint(UUID.randomUUID(), UUID.randomUUID(), java.time.Instant.now()));
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, cpEx.getStatusCode());
+
+        ResponseStatusException recEx = assertThrows(ResponseStatusException.class,
+                () -> realAdapter.recordQrCheckIn(new TicketAttendanceIntegrationPort.QrAttendanceCheckInCommand(
+                        UUID.randomUUID(), "HT-1", UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
+                        UUID.randomUUID(), "QR_CHECK_IN", java.time.Instant.now(), "VERIFIED", UUID.randomUUID()
+                )));
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, recEx.getStatusCode());
     }
 }

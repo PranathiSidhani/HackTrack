@@ -1,12 +1,12 @@
 package com.hacktrack.payment;
 
 import com.hacktrack.payment.dto.PaymentTicketDtos.TicketScanRequest;
+import com.hacktrack.payment.dto.PaymentTicketDtos.TicketScanResponse;
 import com.hacktrack.payment.dto.PaymentTicketDtos.VerifyPaymentRequest;
 import com.hacktrack.payment.entity.PaymentOrder;
 import com.hacktrack.payment.entity.PaymentWebhookEvent;
 import com.hacktrack.payment.entity.QrTicket;
 import com.hacktrack.payment.integration.TicketAttendanceIntegrationPort;
-import com.hacktrack.payment.integration.TicketAttendanceIntegrationPort.CheckpointValidationOutcome;
 import com.hacktrack.payment.repository.PaymentOrderRepository;
 import com.hacktrack.payment.repository.PaymentTransactionRepository;
 import com.hacktrack.payment.repository.PaymentWebhookEventRepository;
@@ -71,11 +71,50 @@ class PaymentDatabaseIntegrationTest {
         final UUID leaderStudentId = UUID.randomUUID();
         final UUID memberStudentId = UUID.randomUUID();
         final UUID hackathonId = UUID.randomUUID();
+        final UUID otherHackathonId = UUID.randomUUID();
         final UUID teamId = UUID.randomUUID();
+        final UUID secondTeamId = UUID.randomUUID();
         final UUID registrationId = UUID.randomUUID();
+        final UUID secondRegistrationId = UUID.randomUUID();
         final List<UUID> teamMemberRowIds = new ArrayList<>();
         final List<UUID> trackedOrderIds = new ArrayList<>();
         final List<String> trackedWebhookEventIds = new ArrayList<>();
+        final List<UUID> trackedCheckpointIds = new ArrayList<>();
+        boolean createdTempAttendanceTables = false;
+    }
+
+    private boolean tableExists(String tableName) {
+        return jdbc.queryForObject("SELECT to_regclass(?)", String.class, "public." + tableName) != null;
+    }
+
+    private void ensureV10AttendanceTablesForTest(SeededFixture f) {
+        boolean cpExists = tableExists("attendance_checkpoints");
+        boolean recExists = tableExists("attendance_records");
+        if (!cpExists && !recExists) {
+            f.createdTempAttendanceTables = true;
+            jdbc.execute("""
+                    CREATE TABLE attendance_checkpoints (
+                        id UUID PRIMARY KEY,
+                        hackathon_id UUID NOT NULL REFERENCES hackathons(id),
+                        name VARCHAR(120) NOT NULL,
+                        status VARCHAR(30) NOT NULL,
+                        active_from TIMESTAMPTZ,
+                        created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+                    )
+                    """);
+            jdbc.execute("""
+                    CREATE TABLE attendance_records (
+                        id UUID PRIMARY KEY,
+                        ticket_id UUID NOT NULL REFERENCES qr_tickets(id),
+                        checkpoint_id UUID NOT NULL REFERENCES attendance_checkpoints(id),
+                        attendance_type VARCHAR(40) NOT NULL,
+                        scanned_at TIMESTAMPTZ NOT NULL,
+                        verification_status VARCHAR(30) NOT NULL,
+                        verified_by UUID NOT NULL REFERENCES users(id),
+                        UNIQUE (ticket_id, checkpoint_id, attendance_type)
+                    )
+                    """);
+        }
     }
 
     private SeededFixture seedValidRegistrationFixture() {
@@ -133,14 +172,43 @@ class PaymentDatabaseIntegrationTest {
             );
 
             jdbc.update("""
+                    INSERT INTO hackathons (
+                        id, created_by, title, description, mode,
+                        registration_start, registration_deadline, start_date, end_date,
+                        registration_fee, currency, min_team_size, max_team_size, status, created_at, updated_at
+                    ) VALUES (
+                        ?, ?, ?, 'Other hackathon', 'OFFLINE',
+                        ?, ?, ?, ?,
+                        ?, 'INR', 1, 4, 'PUBLISHED', ?, ?
+                    )
+                    """,
+                    f.otherHackathonId,
+                    f.leaderUserId,
+                    "Other Hack PG Test " + suffix,
+                    Timestamp.from(now.toInstant().minus(1, ChronoUnit.DAYS)),
+                    Timestamp.from(now.toInstant().plus(5, ChronoUnit.DAYS)),
+                    Timestamp.from(now.toInstant().plus(6, ChronoUnit.DAYS)),
+                    Timestamp.from(now.toInstant().plus(8, ChronoUnit.DAYS)),
+                    BigDecimal.valueOf(500.00),
+                    now,
+                    now
+            );
+
+            jdbc.update("""
                     INSERT INTO teams (id, hackathon_id, team_name, leader_student_id, created_at, updated_at)
                     VALUES (?, ?, ?, ?, ?, ?)
                     """, f.teamId, f.hackathonId, "Team " + suffix, f.leaderStudentId, now, now);
+            jdbc.update("""
+                    INSERT INTO teams (id, hackathon_id, team_name, leader_student_id, created_at, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    """, f.secondTeamId, f.otherHackathonId, "Team2 " + suffix, f.leaderStudentId, now, now);
 
             UUID tm1 = UUID.randomUUID();
             UUID tm2 = UUID.randomUUID();
+            UUID tm3 = UUID.randomUUID();
             f.teamMemberRowIds.add(tm1);
             f.teamMemberRowIds.add(tm2);
+            f.teamMemberRowIds.add(tm3);
 
             jdbc.update("""
                     INSERT INTO team_members (id, team_id, hackathon_id, student_id, member_role, joined_at)
@@ -151,34 +219,53 @@ class PaymentDatabaseIntegrationTest {
                     INSERT INTO team_members (id, team_id, hackathon_id, student_id, member_role, joined_at)
                     VALUES (?, ?, ?, ?, 'MEMBER', ?)
                     """, tm2, f.teamId, f.hackathonId, f.memberStudentId, now);
+            jdbc.update("""
+                    INSERT INTO team_members (id, team_id, hackathon_id, student_id, member_role, joined_at)
+                    VALUES (?, ?, ?, ?, 'LEADER', ?)
+                    """, tm3, f.secondTeamId, f.otherHackathonId, f.leaderStudentId, now);
 
             jdbc.update("""
                     INSERT INTO registrations (id, hackathon_id, team_id, submitted_by_student_id, status, registered_at, updated_at)
                     VALUES (?, ?, ?, ?, 'PENDING_PAYMENT', ?, ?)
                     """, f.registrationId, f.hackathonId, f.teamId, f.leaderStudentId, now, now);
+            jdbc.update("""
+                    INSERT INTO registrations (id, hackathon_id, team_id, submitted_by_student_id, status, registered_at, updated_at)
+                    VALUES (?, ?, ?, ?, 'PENDING_PAYMENT', ?, ?)
+                    """, f.secondRegistrationId, f.otherHackathonId, f.secondTeamId, f.leaderStudentId, now, now);
         });
         return f;
     }
 
     private void cleanupFixture(SeededFixture f) {
         txTemplate.executeWithoutResult(status -> {
-            jdbc.update("DELETE FROM ticket_validation_logs WHERE hackathon_id = ? OR ticket_id IN (SELECT id FROM qr_tickets WHERE registration_id = ?)",
-                    f.hackathonId, f.registrationId);
-            jdbc.update("DELETE FROM qr_tickets WHERE registration_id = ?", f.registrationId);
+            if (f.createdTempAttendanceTables) {
+                jdbc.execute("DROP TABLE IF EXISTS attendance_records");
+                jdbc.execute("DROP TABLE IF EXISTS attendance_checkpoints");
+            } else if (tableExists("attendance_records")) {
+                jdbc.update("DELETE FROM attendance_records WHERE ticket_id IN (SELECT id FROM qr_tickets WHERE registration_id = ?)",
+                        f.registrationId);
+                for (UUID cpId : f.trackedCheckpointIds) {
+                    jdbc.update("DELETE FROM attendance_checkpoints WHERE id = ?", cpId);
+                }
+            }
+
+            jdbc.update("DELETE FROM ticket_validation_logs WHERE hackathon_id IN (?, ?) OR ticket_id IN (SELECT id FROM qr_tickets WHERE registration_id = ?)",
+                    f.hackathonId, f.otherHackathonId, f.registrationId);
+            jdbc.update("DELETE FROM qr_tickets WHERE registration_id IN (?, ?)", f.registrationId, f.secondRegistrationId);
 
             for (String evtId : f.trackedWebhookEventIds) {
                 jdbc.update("DELETE FROM payment_webhook_events WHERE event_id = ?", evtId);
             }
 
-            jdbc.update("DELETE FROM payment_transactions WHERE registration_id = ?", f.registrationId);
-            jdbc.update("DELETE FROM payment_orders WHERE registration_id = ?", f.registrationId);
+            jdbc.update("DELETE FROM payment_transactions WHERE registration_id IN (?, ?)", f.registrationId, f.secondRegistrationId);
+            jdbc.update("DELETE FROM payment_orders WHERE registration_id IN (?, ?)", f.registrationId, f.secondRegistrationId);
 
-            jdbc.update("DELETE FROM registrations WHERE id = ?", f.registrationId);
+            jdbc.update("DELETE FROM registrations WHERE id IN (?, ?)", f.registrationId, f.secondRegistrationId);
             for (UUID tmId : f.teamMemberRowIds) {
                 jdbc.update("DELETE FROM team_members WHERE id = ?", tmId);
             }
-            jdbc.update("DELETE FROM teams WHERE id = ?", f.teamId);
-            jdbc.update("DELETE FROM hackathons WHERE id = ?", f.hackathonId);
+            jdbc.update("DELETE FROM teams WHERE id IN (?, ?)", f.teamId, f.secondTeamId);
+            jdbc.update("DELETE FROM hackathons WHERE id IN (?, ?)", f.hackathonId, f.otherHackathonId);
 
             jdbc.update("DELETE FROM students WHERE id IN (?, ?)", f.leaderStudentId, f.memberStudentId);
             jdbc.update("DELETE FROM users WHERE id IN (?, ?)", f.leaderUserId, f.memberUserId);
@@ -231,7 +318,7 @@ class PaymentDatabaseIntegrationTest {
     }
 
     @Test
-    void invalidSignatureDoesNotPoisonOrderAndWebhookRecoveryPlusAtomicCheckInWorkInPostgres() {
+    void invalidSignatureDoesNotPoisonOrderAndWebhookRetryReturns503UntilOrderExistsInPostgres() {
         SeededFixture f = seedValidRegistrationFixture();
         try {
             String rzpOrderId = "order_recover_" + UUID.randomUUID().toString().substring(0, 10);
@@ -264,6 +351,7 @@ class PaymentDatabaseIntegrationTest {
             assertThat(afterTamper.getStatus()).isEqualTo("CREATED");
             assertThat(paymentTransactionRepository.findByRazorpayPaymentId(rzpPayId)).isEmpty();
 
+            // Webhook arriving before order exists returns 503 SERVICE_UNAVAILABLE (not 202) and stays retryable
             String missingOrderId = "order_delayed_" + UUID.randomUUID().toString().substring(0, 8);
             String delayedPayId = "pay_delayed_" + UUID.randomUUID().toString().substring(0, 8);
             String delayedEventId = "evt_delayed_" + UUID.randomUUID().toString().substring(0, 8);
@@ -281,18 +369,68 @@ class PaymentDatabaseIntegrationTest {
 
             PaymentWebhookEvent failedEvent = paymentWebhookEventRepository.findByEventId(delayedEventId).orElseThrow();
             assertThat(failedEvent.getStatus()).isEqualTo("FAILED");
+            assertThat(failedEvent.getProcessedAt()).isNull();
 
-            String recoveryEventId = "evt_ok_" + UUID.randomUUID().toString().substring(0, 8);
-            f.trackedWebhookEventIds.add(recoveryEventId);
-            String recoveryBody = """
+            // Once the order is created, retrying the same event_id succeeds and marks PROCESSED
+            PaymentOrder delayedOrder = paymentOrderRepository.saveAndFlush(
+                    PaymentOrder.builder()
+                            .registrationId(f.secondRegistrationId)
+                            .initiatedByStudentId(f.leaderStudentId)
+                            .razorpayOrderId(missingOrderId)
+                            .amountPaise(50000L)
+                            .currency("INR")
+                            .status("CREATED")
+                            .receipt("rcpt_del_" + UUID.randomUUID().toString().substring(0, 8))
+                            .createdAt(Instant.now())
+                            .updatedAt(Instant.now())
+                            .build()
+            );
+            f.trackedOrderIds.add(delayedOrder.getId());
+
+            paymentAndTicketService.processWebhook(delayedBody, delayedSig, delayedEventId);
+
+            PaymentWebhookEvent processedEvent = paymentWebhookEventRepository.findByEventId(delayedEventId).orElseThrow();
+            assertThat(processedEvent.getStatus()).isEqualTo("PROCESSED");
+            assertThat(processedEvent.getAttemptCount()).isEqualTo(2);
+            assertThat(processedEvent.getProcessedAt()).isNotNull();
+
+            // Duplicate delivery after PROCESSED is idempotent
+            paymentAndTicketService.processWebhook(delayedBody, delayedSig, delayedEventId);
+            assertThat(qrTicketRepository.findByRegistrationIdOrderByCreatedAtAsc(f.secondRegistrationId)).hasSize(1);
+        } finally {
+            cleanupFixture(f);
+        }
+    }
+
+    @Test
+    void enforcesV10CheckpointValidationFailClosedBehaviorAndAtomicAttendanceRecordsInPostgres() {
+        SeededFixture f = seedValidRegistrationFixture();
+        try {
+            String rzpOrderId = "order_chk_" + UUID.randomUUID().toString().substring(0, 10);
+            String rzpPayId = "pay_chk_" + UUID.randomUUID().toString().substring(0, 10);
+            String evtId = "evt_chk_" + UUID.randomUUID().toString().substring(0, 10);
+            f.trackedWebhookEventIds.add(evtId);
+
+            PaymentOrder order = paymentOrderRepository.saveAndFlush(
+                    PaymentOrder.builder()
+                            .registrationId(f.registrationId)
+                            .initiatedByStudentId(f.leaderStudentId)
+                            .razorpayOrderId(rzpOrderId)
+                            .amountPaise(50000L)
+                            .currency("INR")
+                            .status("CREATED")
+                            .receipt("rcpt_chk_" + UUID.randomUUID().toString().substring(0, 10))
+                            .createdAt(Instant.now())
+                            .updatedAt(Instant.now())
+                            .build()
+            );
+            f.trackedOrderIds.add(order.getId());
+
+            String webhookBody = """
                     {"event":"payment.captured","payload":{"payment":{"entity":{"id":"%s","order_id":"%s","amount":50000,"currency":"INR","status":"captured"}}}}
                     """.formatted(rzpPayId, rzpOrderId);
-            String recoverySig = PaymentCryptoUtil.hmacSha256Hex(recoveryBody, webhookSecret);
-
-            paymentAndTicketService.processWebhook(recoveryBody, recoverySig, recoveryEventId);
-
-            PaymentWebhookEvent processedEvent = paymentWebhookEventRepository.findByEventId(recoveryEventId).orElseThrow();
-            assertThat(processedEvent.getStatus()).isEqualTo("PROCESSED");
+            String sig = PaymentCryptoUtil.hmacSha256Hex(webhookBody, webhookSecret);
+            paymentAndTicketService.processWebhook(webhookBody, sig, evtId);
 
             var issuedTickets = qrTicketRepository.findByRegistrationIdOrderByCreatedAtAsc(f.registrationId);
             assertThat(issuedTickets).hasSize(2);
@@ -301,46 +439,134 @@ class PaymentDatabaseIntegrationTest {
                     .filter(t -> t.getStudentId().equals(f.leaderStudentId))
                     .findFirst()
                     .orElseThrow();
-            String opaqueToken = paymentAndTicketService.buildOpaqueToken(
+            QrTicket memberTicket = issuedTickets.stream()
+                    .filter(t -> t.getStudentId().equals(f.memberStudentId))
+                    .findFirst()
+                    .orElseThrow();
+
+            String leaderToken = paymentAndTicketService.buildOpaqueToken(
                     leaderTicket.getTicketCode(), leaderTicket.getStudentId(), f.registrationId, leaderTicket.getTokenVersion()
             );
+            String memberToken = paymentAndTicketService.buildOpaqueToken(
+                    memberTicket.getTicketCode(), memberTicket.getStudentId(), f.registrationId, memberTicket.getTokenVersion()
+            );
 
-            paymentAndTicketService.setAttendancePort(new TicketAttendanceIntegrationPort() {
-                @Override
-                public CheckpointValidationOutcome validateCheckpoint(UUID checkpointId, UUID hackathonId, Instant now) {
-                    return CheckpointValidationOutcome.ok();
-                }
-
-                @Override
-                public void recordQrCheckIn(QrAttendanceCheckInCommand command) {
-                    throw new IllegalStateException("Simulated Member 4 Attendance persistence failure");
-                }
-            });
-
-            try {
-                assertThrows(IllegalStateException.class, () ->
+            // 1. Fail-closed check: when attendance_checkpoints table does not exist, returns 503 SERVICE_UNAVAILABLE
+            if (!tableExists("attendance_checkpoints")) {
+                ResponseStatusException unavailEx = assertThrows(ResponseStatusException.class, () ->
                         paymentAndTicketService.scanAndValidateTicket(
-                                new TicketScanRequest(opaqueToken, f.hackathonId, UUID.randomUUID()),
+                                new TicketScanRequest(leaderToken, f.hackathonId, UUID.randomUUID()),
                                 f.leaderUserId,
                                 true
                         )
                 );
-
-                QrTicket afterRollback = qrTicketRepository.findById(leaderTicket.getId()).orElseThrow();
-                assertThat(afterRollback.getStatus()).isEqualTo("ACTIVE");
-                assertThat(afterRollback.getCheckedInAt()).isNull();
-            } finally {
-                paymentAndTicketService.setAttendancePort(defaultAttendancePort);
+                assertThat(unavailEx.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+                assertThat(qrTicketRepository.findById(leaderTicket.getId()).orElseThrow().getStatus()).isEqualTo("ACTIVE");
             }
 
-            var scanRes = paymentAndTicketService.scanAndValidateTicket(
-                    new TicketScanRequest(opaqueToken, f.hackathonId, UUID.randomUUID()),
+            // 2. Provision V10 attendance_checkpoints & attendance_records schema in Postgres
+            ensureV10AttendanceTablesForTest(f);
+
+            UUID activeCpId = UUID.randomUUID();
+            UUID inactiveCpId = UUID.randomUUID();
+            UUID futureCpId = UUID.randomUUID();
+            UUID otherHackCpId = UUID.randomUUID();
+            f.trackedCheckpointIds.addAll(List.of(activeCpId, inactiveCpId, futureCpId, otherHackCpId));
+
+            Timestamp past = Timestamp.from(Instant.now().minus(1, ChronoUnit.HOURS));
+            Timestamp future = Timestamp.from(Instant.now().plus(2, ChronoUnit.HOURS));
+
+            jdbc.update("INSERT INTO attendance_checkpoints (id, hackathon_id, name, status, active_from) VALUES (?, ?, 'Main Gate', 'ACTIVE', ?)",
+                    activeCpId, f.hackathonId, past);
+            jdbc.update("INSERT INTO attendance_checkpoints (id, hackathon_id, name, status, active_from) VALUES (?, ?, 'Closed Gate', 'INACTIVE', ?)",
+                    inactiveCpId, f.hackathonId, past);
+            jdbc.update("INSERT INTO attendance_checkpoints (id, hackathon_id, name, status, active_from) VALUES (?, ?, 'Day 2 Gate', 'ACTIVE', ?)",
+                    futureCpId, f.hackathonId, future);
+            jdbc.update("INSERT INTO attendance_checkpoints (id, hackathon_id, name, status, active_from) VALUES (?, ?, 'Other Gate', 'ACTIVE', ?)",
+                    otherHackCpId, f.otherHackathonId, past);
+
+            // 3. Nonexistent checkpoint is rejected
+            TicketScanResponse nonExistentRes = paymentAndTicketService.scanAndValidateTicket(
+                    new TicketScanRequest(leaderToken, f.hackathonId, UUID.randomUUID()),
                     f.leaderUserId,
                     true
             );
-            assertThat(scanRes.valid()).isTrue();
-            assertThat(scanRes.result()).isEqualTo("VALID");
+            assertThat(nonExistentRes.valid()).isFalse();
+            assertThat(nonExistentRes.result()).isEqualTo("INVALID_CHECKPOINT");
+
+            // 4. Checkpoint belonging to another hackathon is rejected
+            TicketScanResponse wrongHackRes = paymentAndTicketService.scanAndValidateTicket(
+                    new TicketScanRequest(leaderToken, f.hackathonId, otherHackCpId),
+                    f.leaderUserId,
+                    true
+            );
+            assertThat(wrongHackRes.valid()).isFalse();
+            assertThat(wrongHackRes.result()).isEqualTo("CHECKPOINT_HACKATHON_MISMATCH");
+
+            // 5. Inactive checkpoint is rejected
+            TicketScanResponse inactiveRes = paymentAndTicketService.scanAndValidateTicket(
+                    new TicketScanRequest(leaderToken, f.hackathonId, inactiveCpId),
+                    f.leaderUserId,
+                    true
+            );
+            assertThat(inactiveRes.valid()).isFalse();
+            assertThat(inactiveRes.result()).isEqualTo("CHECKPOINT_INACTIVE");
+
+            // 6. Checkpoint outside permitted active_from time window is rejected
+            TicketScanResponse futureRes = paymentAndTicketService.scanAndValidateTicket(
+                    new TicketScanRequest(leaderToken, f.hackathonId, futureCpId),
+                    f.leaderUserId,
+                    true
+            );
+            assertThat(futureRes.valid()).isFalse();
+            assertThat(futureRes.result()).isEqualTo("CHECKPOINT_INACTIVE");
+
+            // 7. Valid ticket + valid ACTIVE checkpoint succeeds and inserts row into attendance_records
+            TicketScanResponse validRes = paymentAndTicketService.scanAndValidateTicket(
+                    new TicketScanRequest(leaderToken, f.hackathonId, activeCpId),
+                    f.leaderUserId,
+                    true
+            );
+            assertThat(validRes.valid()).isTrue();
+            assertThat(validRes.result()).isEqualTo("VALID");
             assertThat(qrTicketRepository.findById(leaderTicket.getId()).orElseThrow().getStatus()).isEqualTo("CHECKED_IN");
+
+            Integer recordedCount = jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM attendance_records WHERE ticket_id = ? AND checkpoint_id = ? AND attendance_type = 'QR_CHECK_IN' AND verification_status = 'VERIFIED' AND verified_by = ?",
+                    Integer.class,
+                    leaderTicket.getId(),
+                    activeCpId,
+                    f.leaderUserId
+            );
+            assertThat(recordedCount).isEqualTo(1);
+
+            // 8. Duplicate attendance record / duplicate check-in is rejected
+            TicketScanResponse dupScanRes = paymentAndTicketService.scanAndValidateTicket(
+                    new TicketScanRequest(leaderToken, f.hackathonId, activeCpId),
+                    f.leaderUserId,
+                    true
+            );
+            assertThat(dupScanRes.valid()).isFalse();
+            assertThat(dupScanRes.result()).isEqualTo("ALREADY_CHECKED_IN");
+
+            // 9. Duplicate attendance constraint on attendance_records rolls back ticket status atomically
+            jdbc.update("""
+                    INSERT INTO attendance_records (id, ticket_id, checkpoint_id, attendance_type, scanned_at, verification_status, verified_by)
+                    VALUES (?, ?, ?, 'QR_CHECK_IN', CURRENT_TIMESTAMP, 'VERIFIED', ?)
+                    """, UUID.randomUUID(), memberTicket.getId(), activeCpId, f.leaderUserId);
+
+            ResponseStatusException dupRecordEx = assertThrows(ResponseStatusException.class, () ->
+                    paymentAndTicketService.scanAndValidateTicket(
+                            new TicketScanRequest(memberToken, f.hackathonId, activeCpId),
+                            f.leaderUserId,
+                            true
+                    )
+            );
+            assertThat(dupRecordEx.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+
+            QrTicket memberAfterRollback = qrTicketRepository.findById(memberTicket.getId()).orElseThrow();
+            assertThat(memberAfterRollback.getStatus()).isEqualTo("ACTIVE");
+            assertThat(memberAfterRollback.getCheckedInAt()).isNull();
         } finally {
             cleanupFixture(f);
         }
