@@ -1,3 +1,4 @@
+
 package com.hacktrack.payment.integration;
 
 import org.springframework.dao.DuplicateKeyException;
@@ -40,7 +41,7 @@ public class DefaultTicketAttendanceIntegrationAdapter
         }
 
         var rows = jdbc.queryForList("""
-                SELECT id, hackathon_id, status, active_from
+                SELECT id, hackathon_id, status, active_from, active_until
                 FROM attendance_checkpoints
                 WHERE id = ?
                 """, checkpointId);
@@ -76,6 +77,14 @@ public class DefaultTicketAttendanceIntegrationAdapter
             return CheckpointValidationOutcome.rejected(
                     "CHECKPOINT_INACTIVE",
                     "Checkpoint window has not started");
+        }
+
+        Instant activeUntil = toInstant(cp.get("active_until"));
+
+        if (activeUntil != null && !now.isBefore(activeUntil)) {
+            return CheckpointValidationOutcome.rejected(
+                    "CHECKPOINT_INACTIVE",
+                    "Checkpoint window has expired");
         }
 
         return CheckpointValidationOutcome.ok();

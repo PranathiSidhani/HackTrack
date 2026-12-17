@@ -88,35 +88,42 @@ class PaymentDatabaseIntegrationTest {
     }
 
     private void ensureV10AttendanceTablesForTest(SeededFixture f) {
-        boolean cpExists = tableExists("attendance_checkpoints");
-        boolean recExists = tableExists("attendance_records");
-        if (!cpExists && !recExists) {
-            f.createdTempAttendanceTables = true;
-            jdbc.execute("""
-                    CREATE TABLE attendance_checkpoints (
-                        id UUID PRIMARY KEY,
-                        hackathon_id UUID NOT NULL REFERENCES hackathons(id),
-                        name VARCHAR(120) NOT NULL,
-                        status VARCHAR(30) NOT NULL,
-                        active_from TIMESTAMPTZ,
-                        created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
-                    )
-                    """);
-            jdbc.execute("""
-                    CREATE TABLE attendance_records (
-                        id UUID PRIMARY KEY,
-                        ticket_id UUID NOT NULL REFERENCES qr_tickets(id),
-                        checkpoint_id UUID NOT NULL REFERENCES attendance_checkpoints(id),
-                        attendance_type VARCHAR(40) NOT NULL,
-                        scanned_at TIMESTAMPTZ NOT NULL,
-                        verification_status VARCHAR(30) NOT NULL,
-                        verified_by UUID NOT NULL REFERENCES users(id),
-                        UNIQUE (ticket_id, checkpoint_id, attendance_type)
-                    )
-                    """);
-        }
-    }
+    boolean cpExists = tableExists("attendance_checkpoints");
+    boolean recExists = tableExists("attendance_records");
 
+    if (!cpExists && !recExists) {
+        f.createdTempAttendanceTables = true;
+
+        jdbc.execute("""
+                CREATE TABLE attendance_checkpoints (
+                    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                    hackathon_id UUID NOT NULL REFERENCES hackathons(id),
+                    checkpoint_name VARCHAR(255) NOT NULL,
+                    checkpoint_type VARCHAR(255) NOT NULL,
+                    active_from TIMESTAMP,
+                    active_until TIMESTAMP,
+                    status VARCHAR(255) NOT NULL
+                )
+                """);
+
+        jdbc.execute("""
+                CREATE TABLE attendance_records (
+                    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                    ticket_id UUID NOT NULL REFERENCES qr_tickets(id),
+                    checkpoint_id UUID NOT NULL REFERENCES attendance_checkpoints(id),
+                    attendance_type VARCHAR(255) NOT NULL,
+                    scanned_at TIMESTAMP NOT NULL,
+                    verification_status VARCHAR(255) NOT NULL,
+                    verified_by UUID REFERENCES users(id),
+                    CONSTRAINT uk_ticket_checkpoint_type
+                        UNIQUE (ticket_id, checkpoint_id, attendance_type)
+                )
+                """);
+    } else if (!cpExists || !recExists) {
+        throw new IllegalStateException(
+                "Incomplete V10 attendance schema: both attendance tables must exist");
+    }
+}
     private SeededFixture seedValidRegistrationFixture() {
         SeededFixture f = new SeededFixture();
         txTemplate.executeWithoutResult(status -> {
@@ -467,23 +474,60 @@ class PaymentDatabaseIntegrationTest {
             // 2. Provision V10 attendance_checkpoints & attendance_records schema in Postgres
             ensureV10AttendanceTablesForTest(f);
 
-            UUID activeCpId = UUID.randomUUID();
-            UUID inactiveCpId = UUID.randomUUID();
-            UUID futureCpId = UUID.randomUUID();
-            UUID otherHackCpId = UUID.randomUUID();
-            f.trackedCheckpointIds.addAll(List.of(activeCpId, inactiveCpId, futureCpId, otherHackCpId));
+        UUID activeCpId = UUID.randomUUID();
+        UUID inactiveCpId = UUID.randomUUID();
+        UUID futureCpId = UUID.randomUUID();
+        UUID otherHackCpId = UUID.randomUUID();
+        UUID expiredCpId = UUID.randomUUID();
 
-            Timestamp past = Timestamp.from(Instant.now().minus(1, ChronoUnit.HOURS));
-            Timestamp future = Timestamp.from(Instant.now().plus(2, ChronoUnit.HOURS));
+f.trackedCheckpointIds.addAll(
+        List.of(activeCpId, inactiveCpId, futureCpId, otherHackCpId, expiredCpId)
+);
 
-            jdbc.update("INSERT INTO attendance_checkpoints (id, hackathon_id, name, status, active_from) VALUES (?, ?, 'Main Gate', 'ACTIVE', ?)",
-                    activeCpId, f.hackathonId, past);
-            jdbc.update("INSERT INTO attendance_checkpoints (id, hackathon_id, name, status, active_from) VALUES (?, ?, 'Closed Gate', 'INACTIVE', ?)",
-                    inactiveCpId, f.hackathonId, past);
-            jdbc.update("INSERT INTO attendance_checkpoints (id, hackathon_id, name, status, active_from) VALUES (?, ?, 'Day 2 Gate', 'ACTIVE', ?)",
-                    futureCpId, f.hackathonId, future);
-            jdbc.update("INSERT INTO attendance_checkpoints (id, hackathon_id, name, status, active_from) VALUES (?, ?, 'Other Gate', 'ACTIVE', ?)",
-                    otherHackCpId, f.otherHackathonId, past);
+Timestamp past = Timestamp.from(Instant.now().minus(1, ChronoUnit.HOURS));
+Timestamp future = Timestamp.from(Instant.now().plus(2, ChronoUnit.HOURS));
+Timestamp expired = Timestamp.from(Instant.now().minus(30, ChronoUnit.MINUTES));
+
+// Valid active checkpoint
+jdbc.update("""
+        INSERT INTO attendance_checkpoints
+        (id, hackathon_id, checkpoint_name, checkpoint_type, active_from, active_until, status)
+        VALUES (?, ?, 'Main Gate', 'ENTRY', ?, NULL, 'ACTIVE')
+        """,
+        activeCpId, f.hackathonId, past);
+
+// Inactive checkpoint
+jdbc.update("""
+        INSERT INTO attendance_checkpoints
+        (id, hackathon_id, checkpoint_name, checkpoint_type, active_from, active_until, status)
+        VALUES (?, ?, 'Closed Gate', 'ENTRY', ?, NULL, 'INACTIVE')
+        """,
+        inactiveCpId, f.hackathonId, past);
+
+// Checkpoint whose active_from is in the future
+jdbc.update("""
+        INSERT INTO attendance_checkpoints
+        (id, hackathon_id, checkpoint_name, checkpoint_type, active_from, active_until, status)
+        VALUES (?, ?, 'Day 2 Gate', 'ENTRY', ?, NULL, 'ACTIVE')
+        """,
+        futureCpId, f.hackathonId, future);
+
+// Checkpoint belonging to another hackathon
+jdbc.update("""
+        INSERT INTO attendance_checkpoints
+        (id, hackathon_id, checkpoint_name, checkpoint_type, active_from, active_until, status)
+        VALUES (?, ?, 'Other Gate', 'ENTRY', ?, NULL, 'ACTIVE')
+        """,
+        otherHackCpId, f.otherHackathonId, past);
+
+// Active checkpoint whose active_until has already expired
+jdbc.update("""
+        INSERT INTO attendance_checkpoints
+        (id, hackathon_id, checkpoint_name, checkpoint_type, active_from, active_until, status)
+        VALUES (?, ?, 'Expired Gate', 'ENTRY', ?, ?, 'ACTIVE')
+        """,
+        expiredCpId, f.hackathonId, past, expired);
+
 
             // 3. Nonexistent checkpoint is rejected
             TicketScanResponse nonExistentRes = paymentAndTicketService.scanAndValidateTicket(
@@ -520,6 +564,35 @@ class PaymentDatabaseIntegrationTest {
             );
             assertThat(futureRes.valid()).isFalse();
             assertThat(futureRes.result()).isEqualTo("CHECKPOINT_INACTIVE");
+
+
+// 7. Expired checkpoint is rejected even when its status is ACTIVE
+TicketScanResponse expiredRes = paymentAndTicketService.scanAndValidateTicket(
+        new TicketScanRequest(leaderToken, f.hackathonId, expiredCpId),
+        f.leaderUserId,
+        true
+);
+
+assertThat(expiredRes.valid()).isFalse();
+assertThat(expiredRes.result()).isEqualTo("CHECKPOINT_INACTIVE");
+
+// The rejected scan must not check in the ticket
+assertThat(
+        qrTicketRepository.findById(leaderTicket.getId())
+                .orElseThrow()
+                .getStatus()
+).isEqualTo("ACTIVE");
+
+// No attendance record should be created for the expired checkpoint
+Integer expiredRecordCount = jdbc.queryForObject(
+        "SELECT COUNT(*) FROM attendance_records WHERE ticket_id = ? AND checkpoint_id = ?",
+        Integer.class,
+        leaderTicket.getId(),
+        expiredCpId
+);
+
+assertThat(expiredRecordCount).isZero();
+
 
             // 7. Valid ticket + valid ACTIVE checkpoint succeeds and inserts row into attendance_records
             TicketScanResponse validRes = paymentAndTicketService.scanAndValidateTicket(
