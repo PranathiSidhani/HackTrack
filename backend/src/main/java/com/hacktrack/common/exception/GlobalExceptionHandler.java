@@ -92,4 +92,15 @@ public class GlobalExceptionHandler {
                         "An unexpected server error occurred"
                 ));
     }
+
+    @org.springframework.web.bind.annotation.ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
+    public org.springframework.http.ResponseEntity<java.util.Map<String, Object>> handleAccessDenied(
+            org.springframework.security.access.AccessDeniedException ex) {
+        return org.springframework.http.ResponseEntity.status(org.springframework.http.HttpStatus.FORBIDDEN)
+                .body(java.util.Map.of(
+                        "success", false,
+                        "message", "Access denied",
+                        "errors", java.util.Map.of()
+                ));
+    }
 }

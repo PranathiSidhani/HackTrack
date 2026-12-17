@@ -27,6 +27,10 @@ import MyTeams from "../pages/teams/MyTeams";
 import MyInvitations from "../pages/invitations/MyInvitations";
 import SubmitProject from "../pages/submissions/SubmitProject";
 
+import { TeamPaymentPage } from "../pages/TeamPaymentPage";
+import { StudentTicketPage } from "../pages/StudentTicketPage";
+import { PaymentHistoryPage } from "../pages/PaymentHistoryPage";
+
 function AppRoutes() {
   return (
     <Routes>
@@ -111,6 +115,30 @@ function AppRoutes() {
           element={
             <DashboardLayout role="student" title="Submissions">
               <SubmitProject />
+            </DashboardLayout>
+          }
+        />
+        <Route
+          path="/payments/registration/:registrationId"
+          element={
+            <DashboardLayout role="student" title="Team Registration Payment">
+              <TeamPaymentPage />
+            </DashboardLayout>
+          }
+        />
+        <Route
+          path="/payments/history"
+          element={
+            <DashboardLayout role="student" title="Payment History">
+              <PaymentHistoryPage />
+            </DashboardLayout>
+          }
+        />
+        <Route
+          path="/tickets/registration/:registrationId"
+          element={
+            <DashboardLayout role="student" title="My QR Ticket">
+              <StudentTicketPage />
             </DashboardLayout>
           }
         />
