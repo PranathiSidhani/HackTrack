@@ -21,6 +21,7 @@ public class EvaluationFrameworkService {
     public EvaluationFrameworkService(
             EvaluationFrameworkRepository frameworkRepository,
             EvaluationCriterionRepository criterionRepository) {
+
         this.frameworkRepository = frameworkRepository;
         this.criterionRepository = criterionRepository;
     }
@@ -29,10 +30,12 @@ public class EvaluationFrameworkService {
     public EvaluationFramework createFramework(
             EvaluationFramework framework) {
 
-        if (framework.getHackathonId() == null
+        if (framework == null
+                || framework.getHackathonId() == null
                 || framework.getRoundId() == null
                 || framework.getFrameworkName() == null
                 || framework.getFrameworkName().isBlank()) {
+
             throw new IllegalArgumentException(
                     "Hackathon, round and framework name are required");
         }
@@ -49,6 +52,39 @@ public class EvaluationFrameworkService {
 
         framework.setVersion(nextVersion);
         framework.setStatus("DRAFT");
+
+        return frameworkRepository.save(framework);
+    }
+
+    @Transactional
+    public EvaluationFramework activateFramework(UUID frameworkId) {
+
+        EvaluationFramework framework =
+                frameworkRepository.findById(frameworkId)
+                        .orElseThrow(() ->
+                                new IllegalArgumentException(
+                                        "Framework not found"));
+
+        if (!"DRAFT".equalsIgnoreCase(framework.getStatus())) {
+            throw new IllegalArgumentException(
+                    "Only draft frameworks can be activated");
+        }
+
+        List<EvaluationCriterion> criteria =
+                criterionRepository.findByFrameworkId(frameworkId);
+
+        if (criteria == null || criteria.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "Add evaluation criteria before activating the framework");
+        }
+
+        if (framework.getAggregationMethod() == null
+                || framework.getAggregationMethod().isBlank()) {
+            throw new IllegalArgumentException(
+                    "Aggregation method must be configured");
+        }
+
+        framework.setStatus("ACTIVE");
 
         return frameworkRepository.save(framework);
     }
@@ -85,13 +121,18 @@ public class EvaluationFrameworkService {
         double totalWeight = 0;
 
         for (EvaluationCriterion criterion : criteria) {
-            if (criterion.getCriterionName() == null
+
+            if (criterion == null
+                    || criterion.getCriterionName() == null
                     || criterion.getCriterionName().isBlank()
                     || criterion.getMaxMarks() == null
+                    || !Double.isFinite(criterion.getMaxMarks())
                     || criterion.getMaxMarks() <= 0
                     || criterion.getWeightPercentage() == null
+                    || !Double.isFinite(criterion.getWeightPercentage())
                     || criterion.getWeightPercentage() <= 0
                     || criterion.getWeightPercentage() > 100) {
+
                 throw new IllegalArgumentException(
                         "Invalid evaluation criterion");
             }
@@ -100,10 +141,14 @@ public class EvaluationFrameworkService {
             criterion.setFrameworkId(frameworkId);
         }
 
-        if (Math.abs(totalWeight - 100.0) > 0.001) {
+        if (!Double.isFinite(totalWeight)
+                || Math.abs(totalWeight - 100.0) > 0.001) {
+
             throw new IllegalArgumentException(
                     "Total criterion weight must equal 100%");
         }
+
+        criterionRepository.deleteByFrameworkId(frameworkId);
 
         return criterionRepository.saveAll(criteria);
     }

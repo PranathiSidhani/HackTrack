@@ -1,3 +1,4 @@
+
 import { Navigate, Route, Routes } from "react-router-dom";
 
 import AdminCollege from "../pages/AdminCollege";
@@ -30,6 +31,14 @@ import SubmitProject from "../pages/submissions/SubmitProject";
 import { TeamPaymentPage } from "../pages/TeamPaymentPage";
 import { StudentTicketPage } from "../pages/StudentTicketPage";
 import { PaymentHistoryPage } from "../pages/PaymentHistoryPage";
+
+// Member 4 pages
+import AttendanceManagement from "../pages/attendance/AttendanceManagement";
+import JuryManagement from "../pages/jury/JuryManagement";
+import EvaluationFrameworkManagement from "../pages/evaluation/EvaluationFrameworkManagement";
+import JuryEvaluation from "../pages/evaluation/JuryEvaluation";
+import ResultsManagement from "../pages/results/ResultsManagement";
+import JuryResults from "../pages/results/JuryResults";
 
 function AppRoutes() {
   return (
@@ -192,14 +201,17 @@ function AppRoutes() {
             </DashboardLayout>
           }
         />
+
+        {/* Member 4: Attendance Management */}
         <Route
           path="/organizer/attendance"
           element={
             <DashboardLayout role="organizer" title="Attendance">
-              <OrganizerModulePlaceholder title="Attendance" />
+              <AttendanceManagement />
             </DashboardLayout>
           }
         />
+
         <Route
           path="/organizer/submissions"
           element={
@@ -208,30 +220,37 @@ function AppRoutes() {
             </DashboardLayout>
           }
         />
+
+        {/* Member 4: Jury Management */}
         <Route
           path="/organizer/jury"
           element={
             <DashboardLayout role="organizer" title="Jury Management">
-              <OrganizerModulePlaceholder title="Jury Management" />
+              <JuryManagement />
             </DashboardLayout>
           }
         />
+
+        {/* Member 4: Evaluation Framework */}
         <Route
           path="/organizer/evaluation"
           element={
             <DashboardLayout role="organizer" title="Evaluation">
-              <OrganizerModulePlaceholder title="Evaluation" />
+              <EvaluationFrameworkManagement />
             </DashboardLayout>
           }
         />
+
+        {/* Member 4: Results Management */}
         <Route
           path="/organizer/results"
           element={
             <DashboardLayout role="organizer" title="Results">
-              <OrganizerModulePlaceholder title="Results" />
+              <ResultsManagement />
             </DashboardLayout>
           }
         />
+
         <Route
           path="/organizer/reports"
           element={
@@ -301,6 +320,26 @@ function AppRoutes() {
           element={
             <DashboardLayout role="jury" title="Jury Dashboard">
               <DashboardHome role="jury" />
+            </DashboardLayout>
+          }
+        />
+
+        {/* Member 4: Jury Evaluation */}
+        <Route
+          path="/jury/evaluations"
+          element={
+            <DashboardLayout role="jury" title="Jury Evaluation">
+              <JuryEvaluation />
+            </DashboardLayout>
+          }
+        />
+
+        {/* Member 4: Jury Results */}
+        <Route
+          path="/jury/results"
+          element={
+            <DashboardLayout role="jury" title="Jury Results">
+              <JuryResults />
             </DashboardLayout>
           }
         />

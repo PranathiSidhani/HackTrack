@@ -4,6 +4,7 @@ package com.hacktrack.jury.repository;
 import com.hacktrack.jury.entity.JuryAssignment;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+
 import java.util.List;
 import java.util.UUID;
 
@@ -19,7 +20,11 @@ public interface JuryAssignmentRepository
     List<JuryAssignment> findByJuryUserIdAndAssignmentStatus(
             UUID juryUserId, String assignmentStatus);
 
-    boolean existsByJuryUserIdAndRoundIdAndTeamId(
-            UUID juryUserId, UUID roundId, UUID teamId);
+    boolean existsByJuryUserIdAndHackathonIdAndRoundIdAndTeamIdAndAssignmentStatus(
+            UUID juryUserId,
+            UUID hackathonId,
+            UUID roundId,
+            UUID teamId,
+            String assignmentStatus);
 }
 

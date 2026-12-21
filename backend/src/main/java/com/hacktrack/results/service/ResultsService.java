@@ -10,6 +10,7 @@ import com.hacktrack.evaluation.entity.Evaluation;
 import com.hacktrack.evaluation.entity.EvaluationFramework;
 import com.hacktrack.evaluation.repository.EvaluationRepository;
 import com.hacktrack.evaluation.repository.EvaluationFrameworkRepository;
+import com.hacktrack.evaluation.repository.SubmissionLookupRepository;
 
 import com.hacktrack.jury.entity.JuryAssignment;
 import com.hacktrack.jury.repository.JuryAssignmentRepository;
@@ -19,7 +20,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.*;
-import java.util.stream.Collectors;
 
 @Service
 public class ResultsService {
@@ -29,25 +29,29 @@ public class ResultsService {
     private final EvaluationRepository evaluationRepository;
     private final EvaluationFrameworkRepository frameworkRepository;
     private final JuryAssignmentRepository assignmentRepository;
+    private final SubmissionLookupRepository submissionRepository;
 
     public ResultsService(
             HackathonResultRepository resultRepository,
             AwardRepository awardRepository,
             EvaluationRepository evaluationRepository,
             EvaluationFrameworkRepository frameworkRepository,
-            JuryAssignmentRepository assignmentRepository) {
+            JuryAssignmentRepository assignmentRepository,
+            SubmissionLookupRepository submissionRepository) {
 
         this.resultRepository = resultRepository;
         this.awardRepository = awardRepository;
         this.evaluationRepository = evaluationRepository;
         this.frameworkRepository = frameworkRepository;
         this.assignmentRepository = assignmentRepository;
+        this.submissionRepository = submissionRepository;
     }
 
     @Transactional
     public HackathonResult createResult(HackathonResult result) {
 
-        if (result.getHackathonId() == null
+        if (result == null
+                || result.getHackathonId() == null
                 || result.getTeamId() == null
                 || result.getRoundId() == null) {
             throw new IllegalArgumentException(
@@ -55,6 +59,7 @@ public class ResultsService {
         }
 
         if (result.getFinalScore() == null
+                || !Double.isFinite(result.getFinalScore())
                 || result.getFinalScore() < 0) {
             throw new IllegalArgumentException(
                     "A valid final score is required");
@@ -76,16 +81,12 @@ public class ResultsService {
         return resultRepository.save(result);
     }
 
-    // Organizer access: all results
-    public List<HackathonResult> getHackathonResults(
-            UUID hackathonId) {
+    public List<HackathonResult> getHackathonResults(UUID hackathonId) {
         return resultRepository.findByHackathonId(hackathonId);
     }
 
-    // Organizer access: all round rankings
     public List<HackathonResult> getRoundRankings(UUID roundId) {
-        return resultRepository.findByRoundIdOrderByFinalRankAsc(
-                roundId);
+        return resultRepository.findByRoundIdOrderByFinalRankAsc(roundId);
     }
 
     @Transactional
@@ -96,6 +97,11 @@ public class ResultsService {
                         .orElseThrow(() ->
                                 new IllegalArgumentException(
                                         "Evaluation framework not found"));
+
+        if (!"ACTIVE".equalsIgnoreCase(framework.getStatus())) {
+            throw new IllegalArgumentException(
+                    "Only active evaluation frameworks can calculate rankings");
+        }
 
         if (framework.getAggregationMethod() == null
                 || framework.getAggregationMethod().isBlank()) {
@@ -108,7 +114,7 @@ public class ResultsService {
                         .stream()
                         .filter(e -> "SUBMITTED".equalsIgnoreCase(
                                 e.getEvaluationStatus()))
-                        .collect(Collectors.toList());
+                        .toList();
 
         if (evaluations.isEmpty()) {
             throw new IllegalArgumentException(
@@ -119,14 +125,32 @@ public class ResultsService {
 
         for (Evaluation evaluation : evaluations) {
 
-            if (evaluation.getTotalScore() == null) {
+            if (evaluation.getTotalScore() == null
+                    || !Double.isFinite(evaluation.getTotalScore())
+                    || evaluation.getTotalScore() < 0) {
                 throw new IllegalArgumentException(
-                        "A submitted evaluation has no total score");
+                        "A submitted evaluation has an invalid total score");
             }
 
-            if (evaluation.getJuryAssignmentId() == null) {
+            if (evaluation.getSubmissionId() == null
+                    || evaluation.getJuryAssignmentId() == null) {
                 throw new IllegalArgumentException(
-                        "Evaluation has no jury assignment");
+                        "Evaluation is missing its submission or jury assignment");
+            }
+
+            SubmissionLookupRepository.SubmissionDetails submission =
+                    submissionRepository.findSubmissionDetails(
+                            evaluation.getSubmissionId())
+                            .orElseThrow(() ->
+                                    new IllegalArgumentException(
+                                            "Submission not found"));
+
+            if (!framework.getHackathonId().equals(
+                        submission.hackathonId())
+                    || !framework.getRoundId().equals(
+                        submission.roundId())) {
+                throw new IllegalArgumentException(
+                        "Submission does not belong to this framework's hackathon and round");
             }
 
             JuryAssignment assignment =
@@ -136,6 +160,12 @@ public class ResultsService {
                                     new IllegalArgumentException(
                                             "Jury assignment not found"));
 
+            if (!"ACTIVE".equalsIgnoreCase(
+                    assignment.getAssignmentStatus())) {
+                throw new IllegalArgumentException(
+                        "Jury assignment is not active");
+            }
+
             if (!framework.getHackathonId().equals(
                         assignment.getHackathonId())
                     || !framework.getRoundId().equals(
@@ -144,13 +174,15 @@ public class ResultsService {
                         "Evaluation and jury assignment do not match the framework");
             }
 
-            if (assignment.getTeamId() == null) {
+            if (assignment.getTeamId() != null
+                    && !assignment.getTeamId().equals(
+                            submission.teamId())) {
                 throw new IllegalArgumentException(
-                        "Jury assignment has no team assigned");
+                        "Jury assignment does not match the submission team");
             }
 
             teamScores.computeIfAbsent(
-                    assignment.getTeamId(),
+                    submission.teamId(),
                     key -> new ArrayList<>()
             ).add(evaluation.getTotalScore());
         }
@@ -167,22 +199,24 @@ public class ResultsService {
 
         Map<UUID, Double> aggregatedScores = new HashMap<>();
 
-        for (Map.Entry<UUID, List<Double>> entry
-                : teamScores.entrySet()) {
+        for (Map.Entry<UUID, List<Double>> entry : teamScores.entrySet()) {
 
-            aggregatedScores.put(
-                    entry.getKey(),
-                    aggregateScores(entry.getValue(), aggregationMethod)
-            );
+            double aggregatedScore =
+                    aggregateScores(entry.getValue(), aggregationMethod);
+
+            if (!Double.isFinite(aggregatedScore)) {
+                throw new IllegalArgumentException(
+                        "Invalid aggregated score");
+            }
+
+            aggregatedScores.put(entry.getKey(), aggregatedScore);
         }
 
         List<Map.Entry<UUID, Double>> rankedTeams =
                 new ArrayList<>(aggregatedScores.entrySet());
 
         rankedTeams.sort(
-                Map.Entry.<UUID, Double>comparingByValue()
-                        .reversed()
-        );
+                Map.Entry.<UUID, Double>comparingByValue().reversed());
 
         List<HackathonResult> results = new ArrayList<>();
 
@@ -195,9 +229,7 @@ public class ResultsService {
             position++;
 
             if (previousScore == null
-                    || Double.compare(
-                            previousScore,
-                            entry.getValue()) != 0) {
+                    || Double.compare(previousScore, entry.getValue()) != 0) {
                 rank = position;
             }
 
@@ -211,9 +243,17 @@ public class ResultsService {
                                     framework.getRoundId())
                             .orElseGet(HackathonResult::new);
 
-            if (result.getPublishedAt() != null) {
+            if (result.getPublishedAt() != null
+                    || "PUBLISHED".equalsIgnoreCase(
+                            result.getQualificationStatus())) {
                 throw new IllegalArgumentException(
                         "Cannot recalculate rankings after results are published");
+            }
+
+            if ("APPROVED".equalsIgnoreCase(
+                    result.getQualificationStatus())) {
+                throw new IllegalArgumentException(
+                        "Cannot recalculate approved results. Revoke approval first.");
             }
 
             result.setHackathonId(framework.getHackathonId());
@@ -235,6 +275,11 @@ public class ResultsService {
             List<Double> scores,
             String aggregationMethod) {
 
+        if (scores == null || scores.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "No scores available for aggregation");
+        }
+
         switch (aggregationMethod) {
 
             case "AVERAGE":
@@ -244,18 +289,14 @@ public class ResultsService {
                         .orElseThrow();
 
             case "MEDIAN":
-                List<Double> sortedScores =
-                        new ArrayList<>(scores);
-
+                List<Double> sortedScores = new ArrayList<>(scores);
                 Collections.sort(sortedScores);
 
                 int middle = sortedScores.size() / 2;
 
                 if (sortedScores.size() % 2 == 0) {
-                    return (
-                            sortedScores.get(middle - 1)
-                                    + sortedScores.get(middle)
-                    ) / 2.0;
+                    return (sortedScores.get(middle - 1)
+                            + sortedScores.get(middle)) / 2.0;
                 }
 
                 return sortedScores.get(middle);
@@ -327,7 +368,8 @@ public class ResultsService {
     @Transactional
     public Award createAward(Award award) {
 
-        if (award.getHackathonId() == null
+        if (award == null
+                || award.getHackathonId() == null
                 || award.getTeamId() == null
                 || award.getAwardName() == null
                 || award.getAwardName().isBlank()) {
@@ -351,7 +393,6 @@ public class ResultsService {
         return awardRepository.findByHackathonId(hackathonId);
     }
 
-    // Participant access: published results only
     public List<HackathonResult> getPublishedHackathonResults(
             UUID hackathonId) {
         return resultRepository
@@ -359,15 +400,13 @@ public class ResultsService {
                         hackathonId, "PUBLISHED");
     }
 
-    public List<HackathonResult> getPublishedRoundRankings(
-            UUID roundId) {
+    public List<HackathonResult> getPublishedRoundRankings(UUID roundId) {
         return resultRepository
                 .findByRoundIdAndQualificationStatusIgnoreCaseOrderByFinalRankAsc(
                         roundId, "PUBLISHED");
     }
 
-    public List<HackathonResult> getPublishedTeamResults(
-            UUID teamId) {
+    public List<HackathonResult> getPublishedTeamResults(UUID teamId) {
         return resultRepository
                 .findByTeamIdAndQualificationStatusIgnoreCase(
                         teamId, "PUBLISHED");

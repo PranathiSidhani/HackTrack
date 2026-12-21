@@ -30,7 +30,10 @@ public class JuryAssignmentController {
             @RequestParam(required = false) UUID teamId) {
 
         return assignmentService.assignJury(
-                hackathonId, roundId, juryUserId, teamId);
+                hackathonId,
+                roundId,
+                juryUserId,
+                teamId);
     }
 
     @GetMapping("/my")
@@ -39,4 +42,5 @@ public class JuryAssignmentController {
 
         return assignmentService.getJuryAssignments(juryUserId);
     }
+
 }

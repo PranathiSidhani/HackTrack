@@ -21,19 +21,22 @@ public class EvaluationService {
     private final EvaluationCriterionRepository criterionRepository;
     private final EvaluationFrameworkRepository frameworkRepository;
     private final JuryAssignmentRepository assignmentRepository;
+    private final SubmissionLookupRepository submissionRepository;
 
     public EvaluationService(
             EvaluationRepository evaluationRepository,
             EvaluationScoreRepository scoreRepository,
             EvaluationCriterionRepository criterionRepository,
             EvaluationFrameworkRepository frameworkRepository,
-            JuryAssignmentRepository assignmentRepository) {
+            JuryAssignmentRepository assignmentRepository,
+            SubmissionLookupRepository submissionRepository) {
 
         this.evaluationRepository = evaluationRepository;
         this.scoreRepository = scoreRepository;
         this.criterionRepository = criterionRepository;
         this.frameworkRepository = frameworkRepository;
         this.assignmentRepository = assignmentRepository;
+        this.submissionRepository = submissionRepository;
     }
 
     @Transactional
@@ -56,6 +59,29 @@ public class EvaluationService {
                     "Jury assignment is not active");
         }
 
+        SubmissionLookupRepository.SubmissionDetails submission =
+                submissionRepository.findSubmissionDetails(submissionId)
+                        .orElseThrow(() ->
+                                new IllegalArgumentException(
+                                        "Submission not found"));
+
+        if (!Objects.equals(
+                    assignment.getHackathonId(),
+                    submission.hackathonId())
+                || !Objects.equals(
+                    assignment.getRoundId(),
+                    submission.roundId())) {
+            throw new IllegalArgumentException(
+                    "Submission does not belong to the assigned hackathon and round");
+        }
+
+        if (assignment.getTeamId() != null
+                && !assignment.getTeamId().equals(
+                        submission.teamId())) {
+            throw new IllegalArgumentException(
+                    "Jury member is not assigned to this team's submission");
+        }
+
         EvaluationFramework framework =
                 frameworkRepository.findById(frameworkId)
                         .orElseThrow(() ->
@@ -67,12 +93,20 @@ public class EvaluationService {
                     "Evaluation framework is not active");
         }
 
-        if (!assignment.getHackathonId().equals(
+        if (!Objects.equals(
+                    assignment.getHackathonId(),
                     framework.getHackathonId())
-                || !assignment.getRoundId().equals(
+                || !Objects.equals(
+                    assignment.getRoundId(),
+                    framework.getRoundId())
+                || !Objects.equals(
+                    submission.hackathonId(),
+                    framework.getHackathonId())
+                || !Objects.equals(
+                    submission.roundId(),
                     framework.getRoundId())) {
             throw new IllegalArgumentException(
-                    "Assignment and framework do not match");
+                    "Assignment, submission and framework do not match");
         }
 
         if (evaluationRepository
@@ -90,21 +124,46 @@ public class EvaluationService {
         List<EvaluationCriterion> criteria =
                 criterionRepository.findByFrameworkId(frameworkId);
 
-        if (scores.size() != criteria.size()) {
+        if (criteria.isEmpty() || scores.size() != criteria.size()) {
             throw new IllegalArgumentException(
                     "A score is required for every criterion");
         }
 
         Map<UUID, EvaluationCriterion> criterionMap = new HashMap<>();
 
+        double totalWeight = 0;
+
         for (EvaluationCriterion criterion : criteria) {
+
+            if (criterion.getId() == null
+                    || criterion.getMaxMarks() == null
+                    || !Double.isFinite(criterion.getMaxMarks())
+                    || criterion.getMaxMarks() <= 0
+                    || criterion.getWeightPercentage() == null
+                    || !Double.isFinite(criterion.getWeightPercentage())
+                    || criterion.getWeightPercentage() <= 0) {
+                throw new IllegalArgumentException(
+                        "Invalid evaluation criterion configuration");
+            }
+
             criterionMap.put(criterion.getId(), criterion);
+            totalWeight += criterion.getWeightPercentage();
+        }
+
+        if (Math.abs(totalWeight - 100.0) > 0.001) {
+            throw new IllegalArgumentException(
+                    "Total criterion weight must equal 100%");
         }
 
         Set<UUID> scoredCriteria = new HashSet<>();
         double totalScore = 0;
 
         for (EvaluationScore score : scores) {
+
+            if (score == null || score.getCriterionId() == null) {
+                throw new IllegalArgumentException(
+                        "Invalid evaluation score");
+            }
 
             EvaluationCriterion criterion =
                     criterionMap.get(score.getCriterionId());
@@ -115,16 +174,24 @@ public class EvaluationService {
                         "Invalid or duplicate criterion");
             }
 
-            if (score.getScore() == null
-                    || score.getScore() < 0
-                    || score.getScore() > criterion.getMaxMarks()) {
+            Double marks = score.getScore();
+
+            if (marks == null
+                    || !Double.isFinite(marks)
+                    || marks < 0
+                    || marks > criterion.getMaxMarks()) {
                 throw new IllegalArgumentException(
                         "Score is outside the allowed marks");
             }
 
             totalScore +=
-                    (score.getScore() / criterion.getMaxMarks())
+                    (marks / criterion.getMaxMarks())
                     * criterion.getWeightPercentage();
+
+            if (!Double.isFinite(totalScore)) {
+                throw new IllegalArgumentException(
+                        "Invalid calculated evaluation score");
+            }
         }
 
         Evaluation evaluation = new Evaluation();
@@ -184,12 +251,19 @@ public class EvaluationService {
         List<Double> scores = new ArrayList<>();
 
         for (Evaluation evaluation : evaluations) {
-            if (evaluation.getTotalScore() == null) {
+            if (evaluation.getTotalScore() == null
+                    || !Double.isFinite(evaluation.getTotalScore())) {
                 throw new IllegalArgumentException(
-                        "A submitted evaluation has no total score");
+                        "A submitted evaluation has an invalid total score");
             }
 
             scores.add(evaluation.getTotalScore());
+        }
+
+        if (framework.getAggregationMethod() == null
+                || framework.getAggregationMethod().isBlank()) {
+            throw new IllegalArgumentException(
+                    "Aggregation method is not configured");
         }
 
         String aggregationMethod =

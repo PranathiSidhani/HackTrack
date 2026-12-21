@@ -27,15 +27,22 @@ public class JuryAssignmentService {
             UUID juryUserId,
             UUID teamId) {
 
-        if (hackathonId == null || roundId == null || juryUserId == null) {
+        if (hackathonId == null
+                || roundId == null
+                || juryUserId == null) {
+
             throw new IllegalArgumentException(
                     "Hackathon, round and jury member are required");
         }
 
         boolean alreadyAssigned =
                 assignmentRepository
-                        .existsByJuryUserIdAndRoundIdAndTeamId(
-                                juryUserId, roundId, teamId);
+                        .existsByJuryUserIdAndHackathonIdAndRoundIdAndTeamIdAndAssignmentStatus(
+                                juryUserId,
+                                hackathonId,
+                                roundId,
+                                teamId,
+                                "ACTIVE");
 
         if (alreadyAssigned) {
             throw new IllegalArgumentException(
@@ -43,6 +50,7 @@ public class JuryAssignmentService {
         }
 
         JuryAssignment assignment = new JuryAssignment();
+
         assignment.setHackathonId(hackathonId);
         assignment.setRoundId(roundId);
         assignment.setJuryUserId(juryUserId);
@@ -53,6 +61,12 @@ public class JuryAssignmentService {
     }
 
     public List<JuryAssignment> getJuryAssignments(UUID juryUserId) {
+
+        if (juryUserId == null) {
+            throw new IllegalArgumentException(
+                    "Jury member ID is required");
+        }
+
         return assignmentRepository.findByJuryUserIdAndAssignmentStatus(
                 juryUserId, "ACTIVE");
     }

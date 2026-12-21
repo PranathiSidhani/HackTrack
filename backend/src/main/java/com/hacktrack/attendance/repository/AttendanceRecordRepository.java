@@ -15,6 +15,11 @@ public interface AttendanceRecordRepository
             UUID checkpointId,
             String attendanceType);
 
+    boolean existsByTicketIdAndCheckpointIdAndAttendanceTypeIgnoreCase(
+            UUID ticketId,
+            UUID checkpointId,
+            String attendanceType);
+
     List<AttendanceRecord> findByTicketId(UUID ticketId);
 
     List<AttendanceRecord> findByCheckpointId(UUID checkpointId);

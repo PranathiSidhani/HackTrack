@@ -26,18 +26,28 @@ public class EvaluationFrameworkController {
     @ResponseStatus(HttpStatus.CREATED)
     public EvaluationFramework createFramework(
             @RequestBody EvaluationFramework framework) {
+
         return frameworkService.createFramework(framework);
+    }
+
+    @PatchMapping("/{frameworkId}/activate")
+    public EvaluationFramework activateFramework(
+            @PathVariable UUID frameworkId) {
+
+        return frameworkService.activateFramework(frameworkId);
     }
 
     @GetMapping("/hackathon/{hackathonId}")
     public List<EvaluationFramework> getFrameworks(
             @PathVariable UUID hackathonId) {
+
         return frameworkService.getFrameworks(hackathonId);
     }
 
     @GetMapping("/{frameworkId}/criteria")
     public List<EvaluationCriterion> getCriteria(
             @PathVariable UUID frameworkId) {
+
         return frameworkService.getCriteria(frameworkId);
     }
 
@@ -46,7 +56,7 @@ public class EvaluationFrameworkController {
     public List<EvaluationCriterion> saveCriteria(
             @PathVariable UUID frameworkId,
             @RequestBody List<EvaluationCriterion> criteria) {
+
         return frameworkService.saveCriteria(frameworkId, criteria);
     }
 }
-

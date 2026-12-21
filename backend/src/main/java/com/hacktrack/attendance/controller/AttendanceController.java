@@ -5,7 +5,6 @@ import com.hacktrack.attendance.dto.CreateCheckpointRequest;
 import com.hacktrack.attendance.entity.AttendanceCheckpoint;
 import com.hacktrack.attendance.entity.AttendanceRecord;
 import com.hacktrack.attendance.repository.AttendanceCheckpointRepository;
-import com.hacktrack.attendance.repository.AttendanceRecordRepository;
 import com.hacktrack.attendance.service.AttendanceCheckpointService;
 import com.hacktrack.attendance.service.AttendanceHistoryService;
 import com.hacktrack.attendance.service.AttendanceService;
@@ -23,20 +22,17 @@ import java.util.UUID;
 public class AttendanceController {
 
     private final AttendanceCheckpointRepository checkpointRepository;
-    private final AttendanceRecordRepository recordRepository;
     private final AttendanceCheckpointService checkpointService;
     private final AttendanceService attendanceService;
     private final AttendanceHistoryService historyService;
 
     public AttendanceController(
             AttendanceCheckpointRepository checkpointRepository,
-            AttendanceRecordRepository recordRepository,
             AttendanceCheckpointService checkpointService,
             AttendanceService attendanceService,
             AttendanceHistoryService historyService) {
 
         this.checkpointRepository = checkpointRepository;
-        this.recordRepository = recordRepository;
         this.checkpointService = checkpointService;
         this.attendanceService = attendanceService;
         this.historyService = historyService;
@@ -67,26 +63,15 @@ public class AttendanceController {
         return checkpointService.createCheckpoint(request);
     }
 
-    @PostMapping("/check-in")
-    @ResponseStatus(HttpStatus.CREATED)
-    public AttendanceRecord checkIn(
-            @RequestParam UUID ticketId,
-            @RequestParam UUID studentId,
-            @RequestParam UUID checkpointId,
-            @RequestParam UUID verifiedBy) {
-        return attendanceService.markAttendance(
-                ticketId, studentId, checkpointId, "CHECK_IN", verifiedBy);
-    }
-
     @PostMapping("/check-out")
     @ResponseStatus(HttpStatus.CREATED)
     public AttendanceRecord checkOut(
             @RequestParam UUID ticketId,
-            @RequestParam UUID studentId,
             @RequestParam UUID checkpointId,
             @RequestParam UUID verifiedBy) {
-        return attendanceService.markAttendance(
-                ticketId, studentId, checkpointId, "CHECK_OUT", verifiedBy);
+
+        return attendanceService.markCheckOut(
+                ticketId, checkpointId, verifiedBy);
     }
 
     @GetMapping("/checkpoint/{checkpointId}/records")

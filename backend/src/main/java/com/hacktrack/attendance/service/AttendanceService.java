@@ -6,7 +6,6 @@ import com.hacktrack.attendance.entity.AttendanceRecord;
 import com.hacktrack.attendance.repository.AttendanceCheckpointRepository;
 import com.hacktrack.attendance.repository.AttendanceRecordRepository;
 
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,62 +17,30 @@ public class AttendanceService {
 
     private final AttendanceCheckpointRepository checkpointRepository;
     private final AttendanceRecordRepository recordRepository;
-    private final ObjectProvider<TicketVerificationService> ticketVerificationProvider;
 
     public AttendanceService(
             AttendanceCheckpointRepository checkpointRepository,
-            AttendanceRecordRepository recordRepository,
-            ObjectProvider<TicketVerificationService> ticketVerificationProvider) {
-
+            AttendanceRecordRepository recordRepository) {
         this.checkpointRepository = checkpointRepository;
         this.recordRepository = recordRepository;
-        this.ticketVerificationProvider = ticketVerificationProvider;
     }
 
     @Transactional
-    public AttendanceRecord markAttendance(
+    public AttendanceRecord markCheckOut(
             UUID ticketId,
-            UUID authenticatedStudentId,
             UUID checkpointId,
-            String attendanceType,
             UUID verifiedBy) {
 
-        // Validate attendance type
-        if (!"CHECK_IN".equals(attendanceType)
-                && !"CHECK_OUT".equals(attendanceType)) {
-            throw new IllegalArgumentException(
-                    "Invalid attendance type");
-        }
+        AttendanceCheckpoint checkpoint = checkpointRepository
+                .findById(checkpointId)
+                .orElseThrow(() ->
+                        new IllegalArgumentException("Checkpoint not found"));
 
-        // Find checkpoint
-        AttendanceCheckpoint checkpoint =
-                checkpointRepository.findById(checkpointId)
-                        .orElseThrow(() ->
-                                new IllegalArgumentException(
-                                        "Checkpoint not found"));
-
-        // Verify ticket using Member 3's implementation
-        TicketVerificationService ticketService =
-                ticketVerificationProvider.getIfAvailable();
-
-        if (ticketService == null) {
-            throw new IllegalStateException(
-                    "Ticket verification module is not integrated yet");
-        }
-
-        ticketService.verifyTicket(
-                ticketId,
-                authenticatedStudentId,
-                checkpoint.getHackathonId()
-        );
-
-        // Check checkpoint status
         if (!"ACTIVE".equalsIgnoreCase(checkpoint.getStatus())) {
             throw new IllegalArgumentException(
                     "Checkpoint is not active");
         }
 
-        // Check checkpoint time
         LocalDateTime now = LocalDateTime.now();
 
         if (checkpoint.getActiveFrom() != null
@@ -88,25 +55,28 @@ public class AttendanceService {
                     "Checkpoint has expired");
         }
 
-        // Prevent duplicate attendance
-        boolean alreadyMarked =
-                recordRepository
-                        .existsByTicketIdAndCheckpointIdAndAttendanceType(
-                                ticketId,
-                                checkpointId,
-                                attendanceType);
+        boolean checkedIn = recordRepository
+                .existsByTicketIdAndCheckpointIdAndAttendanceType(
+                        ticketId, checkpointId, "QR_CHECK_IN");
 
-        if (alreadyMarked) {
+        if (!checkedIn) {
             throw new IllegalArgumentException(
-                    "Attendance already recorded");
+                    "Student must check in before checking out");
         }
 
-        // Create attendance record
-        AttendanceRecord record = new AttendanceRecord();
+        boolean alreadyCheckedOut = recordRepository
+                .existsByTicketIdAndCheckpointIdAndAttendanceType(
+                        ticketId, checkpointId, "CHECK_OUT");
 
+        if (alreadyCheckedOut) {
+            throw new IllegalArgumentException(
+                    "Check-out already recorded");
+        }
+
+        AttendanceRecord record = new AttendanceRecord();
         record.setTicketId(ticketId);
         record.setCheckpointId(checkpointId);
-        record.setAttendanceType(attendanceType);
+        record.setAttendanceType("CHECK_OUT");
         record.setScannedAt(now);
         record.setVerificationStatus("VERIFIED");
         record.setVerifiedBy(verifiedBy);
