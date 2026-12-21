@@ -1,0 +1,193 @@
+.my-registrations-page {
+  width: 100%;
+  max-width: 1500px;
+  margin: 0 auto;
+}
+
+.registrations-heading {
+  margin-bottom: 28px;
+}
+
+.registrations-eyebrow {
+  color: var(--color-accent);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+}
+
+.registrations-heading h1 {
+  margin: 9px 0;
+  color: var(--text-primary);
+  font-size: clamp(26px, 3vw, 34px);
+  font-weight: 800;
+  letter-spacing: -1px;
+}
+
+.registrations-heading p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.registrations-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 20px;
+}
+
+.registration-card {
+  padding: 22px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.registration-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--color-primary);
+}
+
+.registration-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.registration-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  color: var(--color-accent);
+  background: var(--bg-primary);
+  border-radius: 12px;
+}
+
+.registration-card h3 {
+  margin: 0 0 14px;
+  color: var(--text-primary);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.registration-card p {
+  margin: 9px 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.registration-card p strong {
+  color: var(--text-primary);
+}
+
+.registration-date {
+  font-size: 12px !important;
+}
+
+.registration-status {
+  padding: 6px 10px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.registration-status-pending,
+.registration-status-pending_payment {
+  color: #B7791F;
+  background: #FEF3C7;
+}
+
+.registration-status-confirmed {
+  color: #15803D;
+  background: #DCFCE7;
+}
+
+.registration-status-rejected,
+.registration-status-cancelled,
+.registration-status-withdrawn {
+  color: #B91C1C;
+  background: #FEE2E2;
+}
+
+.registrations-message {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 260px;
+  padding: 30px;
+  text-align: center;
+  color: var(--text-secondary);
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+}
+
+.registrations-message h3 {
+  margin: 14px 0 6px;
+  color: var(--text-primary);
+  font-size: 18px;
+}
+
+.registrations-message p {
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.registrations-message button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 10px 16px;
+  color: #FFFFFF;
+  background: var(--color-primary);
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+@media (max-width: 600px) {
+  .registrations-list {
+    grid-template-columns: 1fr;
+  }
+}
+
+.registration-details-link,
+.registrations-discover-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: fit-content;
+  margin-top: 14px;
+  padding: 9px 14px;
+  color: #FFFFFF;
+  background: var(--color-primary);
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: opacity 0.2s ease;
+}
+
+.registration-details-link:hover,
+.registrations-discover-link:hover {
+  opacity: 0.85;
+}
+
+.registration-payment-message {
+  margin-top: 12px;
+  padding: 10px 12px;
+  color: #B7791F;
+  background: #FEF3C7;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.5;
+}

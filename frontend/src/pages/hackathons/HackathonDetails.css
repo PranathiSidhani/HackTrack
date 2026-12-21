@@ -1,0 +1,261 @@
+
+.hackathon-details-page {
+  width: 100%;
+  max-width: 1400px;
+  margin: 0 auto;
+  padding-bottom: 32px;
+}
+
+.details-back-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: none;
+  background: transparent;
+  color: var(--color-primary);
+  font-weight: 600;
+  margin-bottom: 22px;
+  padding: 8px 0;
+}
+
+.details-hero {
+  padding: 32px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #101d38, #173b70);
+  color: #ffffff;
+  margin-bottom: 24px;
+}
+
+.details-hero-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.details-domain {
+  background: rgba(56, 189, 248, 0.16);
+  color: #7dd3fc;
+  padding: 7px 13px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.details-status {
+  padding: 7px 13px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.details-hero h1 {
+  font-size: clamp(26px, 4vw, 36px);
+  margin: 0 0 12px;
+}
+
+.details-hero > p {
+  color: #d1deef;
+  line-height: 1.7;
+  max-width: 850px;
+  margin-bottom: 24px;
+}
+
+.details-quick-info {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+
+.details-quick-info span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #e2e8f0;
+  font-size: 14px;
+}
+
+.details-content-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 330px;
+  gap: 22px;
+  align-items: start;
+}
+
+.details-main-content,
+.details-sidebar {
+  display: grid;
+  gap: 20px;
+}
+
+.details-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 15px;
+  padding: 24px;
+  min-width: 0;
+}
+
+.details-card h2 {
+  font-size: 18px;
+  margin: 0 0 18px;
+  color: var(--text-primary);
+}
+
+.details-card > p {
+  color: var(--text-secondary);
+  line-height: 1.8;
+  white-space: pre-wrap;
+}
+
+.details-info-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+  margin-top: 19px;
+  color: var(--color-accent);
+}
+
+.details-info-row > div {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.details-info-row strong {
+  color: var(--text-primary);
+  font-size: 14px;
+}
+
+.details-info-row span {
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.registration-card {
+  position: sticky;
+  top: 90px;
+}
+
+.fee-label {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 13px;
+  margin-bottom: 10px;
+}
+
+.details-fee {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 27px;
+  font-weight: 800;
+  color: var(--text-primary);
+  margin-bottom: 20px;
+}
+
+.details-registration-status {
+  border-top: 1px solid var(--border-color);
+  padding-top: 16px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.details-registration-status strong {
+  color: var(--text-primary);
+}
+
+.details-register-button {
+  width: 100%;
+  padding: 13px;
+  border: none;
+  border-radius: 9px;
+  background: var(--color-primary);
+  color: #ffffff;
+  font-weight: 700;
+  margin-top: 20px;
+  transition: opacity 0.2s ease;
+}
+
+.details-register-button:hover:not(:disabled) {
+  opacity: 0.88;
+}
+
+.details-register-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.details-register-note {
+  font-size: 12px;
+  text-align: center;
+  color: var(--text-secondary);
+  margin: 12px 0 0;
+}
+
+.details-online-link {
+  display: inline-block;
+  margin-top: 16px;
+  color: var(--color-primary);
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.details-message {
+  padding: 60px 20px;
+  text-align: center;
+  color: var(--text-secondary);
+}
+
+.details-error h2 {
+  color: var(--text-primary);
+}
+
+.details-error button {
+  margin: 12px 6px 0;
+  padding: 10px 16px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-card);
+  color: var(--text-primary);
+}
+
+.details-error button:first-of-type {
+  background: var(--color-primary);
+  color: #ffffff;
+  border-color: var(--color-primary);
+}
+
+@media (max-width: 900px) {
+  .details-content-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .registration-card {
+    position: static;
+  }
+}
+
+@media (max-width: 600px) {
+  .details-hero {
+    padding: 22px;
+  }
+
+  .details-card {
+    padding: 19px;
+  }
+
+  .details-quick-info {
+    flex-direction: column;
+    gap: 13px;
+  }
+
+  .details-hero-top {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

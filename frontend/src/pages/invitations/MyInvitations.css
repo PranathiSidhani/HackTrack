@@ -1,0 +1,213 @@
+.invitations-page {
+  width: 100%;
+  max-width: 1500px;
+  margin: 0 auto;
+}
+
+.invitations-heading {
+  margin-bottom: 28px;
+}
+
+.invitations-eyebrow {
+  color: var(--color-accent);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+}
+
+.invitations-heading h1 {
+  margin: 9px 0;
+  color: var(--text-primary);
+  font-size: clamp(26px, 3vw, 34px);
+  font-weight: 800;
+  letter-spacing: -1px;
+}
+
+.invitations-heading p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.invitations-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 20px;
+}
+
+.invitation-card {
+  padding: 22px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+}
+
+.invitation-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.invitation-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  color: var(--color-accent);
+  background: var(--bg-primary);
+  border-radius: 12px;
+}
+
+.invitation-card h3 {
+  margin: 0 0 14px;
+  color: var(--text-primary);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.invitation-card p {
+  margin: 9px 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.invitation-card p strong {
+  color: var(--text-primary);
+}
+
+.invitation-message-text {
+  padding: 12px;
+  background: var(--bg-primary);
+  border-radius: 8px;
+  line-height: 1.6;
+}
+
+.invitation-date {
+  font-size: 12px !important;
+}
+
+.invitation-status {
+  padding: 6px 10px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.invitation-status-pending {
+  color: #B7791F;
+  background: #FEF3C7;
+}
+
+.invitation-status-accepted {
+  color: #15803D;
+  background: #DCFCE7;
+}
+
+.invitation-status-rejected,
+.invitation-status-expired,
+.invitation-status-cancelled {
+  color: #B91C1C;
+  background: #FEE2E2;
+}
+
+.invitation-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.invitation-actions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  flex: 1;
+  min-height: 40px;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.invitation-actions button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.invitation-accept {
+  color: #FFFFFF;
+  background: #15803D;
+}
+
+.invitation-reject {
+  color: #FFFFFF;
+  background: #B91C1C;
+}
+
+.invitations-message {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 260px;
+  padding: 30px;
+  text-align: center;
+  color: var(--text-secondary);
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+}
+
+.invitations-message h3 {
+  margin: 14px 0 6px;
+  color: var(--text-primary);
+  font-size: 18px;
+}
+
+.invitations-message p {
+  font-size: 14px;
+}
+
+.invitations-message button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 10px 16px;
+  color: #FFFFFF;
+  background: var(--color-primary);
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.invitation-error {
+  margin-top: 16px;
+  color: #DC2626;
+  font-size: 13px;
+}
+
+@media (max-width: 600px) {
+  .invitations-list {
+    grid-template-columns: 1fr;
+  }
+}
+
+.invitation-card {
+  transition:
+    transform 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.invitation-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--color-accent);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+}

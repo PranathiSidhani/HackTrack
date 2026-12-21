@@ -1,0 +1,376 @@
+
+.discovery-page {
+  width: 100%;
+  max-width: 1500px;
+  margin: 0 auto;
+}
+
+.discovery-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 28px;
+}
+
+.discovery-eyebrow {
+  color: var(--color-accent);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+}
+
+.discovery-heading h1 {
+  margin: 9px 0;
+  font-size: clamp(26px, 3vw, 34px);
+  font-weight: 800;
+  letter-spacing: -1px;
+}
+
+.discovery-heading p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.discovery-filters {
+  display: grid;
+  grid-template-columns: minmax(220px, 2fr) repeat(3, minmax(120px, 1fr)) auto auto;
+  gap: 10px;
+  padding: 15px;
+  margin-bottom: 30px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+}
+
+.discovery-filters input,
+.discovery-filters select {
+  width: 100%;
+  min-width: 0;
+  height: 43px;
+  padding: 0 12px;
+  color: var(--text-primary);
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  outline: none;
+  font-size: 13px;
+}
+
+.discovery-filters input:focus,
+.discovery-filters select:focus {
+  border-color: var(--color-primary);
+}
+
+.filter-search {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  height: 43px;
+  padding: 0 12px;
+  color: var(--text-secondary);
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+}
+
+.filter-search input {
+  height: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+
+.filter-search input:focus {
+  outline: none;
+}
+
+.filter-submit,
+.filter-reset {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  height: 43px;
+  padding: 0 15px;
+  color: #FFFFFF;
+  background: var(--color-primary);
+  border: none;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.filter-reset {
+  width: 43px;
+  padding: 0;
+  color: var(--text-primary);
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+}
+
+.discovery-results-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 17px;
+}
+
+.discovery-results-heading h2 {
+  margin: 0 0 5px;
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.discovery-results-heading span {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.hackathon-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.hackathon-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 20px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 13px;
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.hackathon-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--color-accent);
+}
+
+.hackathon-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 17px;
+}
+
+.hackathon-domain {
+  padding: 6px 9px;
+  color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.status-badge {
+  padding: 6px 9px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.status-open {
+  color: var(--color-success);
+  background: color-mix(in srgb, var(--color-success) 12%, transparent);
+}
+
+.status-closed {
+  color: var(--color-error);
+  background: color-mix(in srgb, var(--color-error) 12%, transparent);
+}
+
+.status-not_started {
+  color: var(--color-warning);
+  background: color-mix(in srgb, var(--color-warning) 12%, transparent);
+}
+
+.hackathon-card h3 {
+  margin: 0 0 9px;
+  color: var(--text-primary);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.hackathon-description {
+  display: -webkit-box;
+  min-height: 60px;
+  margin: 0 0 18px;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.6;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+}
+
+.hackathon-details {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding: 15px 0;
+  border-top: 1px solid var(--border-color);
+}
+
+.hackathon-details span {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.hackathon-details svg {
+  flex-shrink: 0;
+  color: var(--color-accent);
+}
+
+.hackathon-card-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-color);
+}
+
+.hackathon-card-footer > div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.fee-label {
+  color: var(--text-secondary);
+  font-size: 10px;
+}
+
+.hackathon-card-footer strong {
+  font-size: 15px;
+}
+
+.hackathon-view-button {
+  padding: 10px 13px;
+  color: #FFFFFF;
+  background: var(--color-primary);
+  border: none;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.discovery-message {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 230px;
+  gap: 10px;
+  padding: 25px;
+  color: var(--text-secondary);
+  text-align: center;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 13px;
+}
+
+.discovery-message h3,
+.discovery-message p {
+  margin: 0;
+}
+
+.discovery-message h3 {
+  color: var(--text-primary);
+}
+
+.discovery-message button {
+  padding: 9px 14px;
+  color: #FFFFFF;
+  background: var(--color-primary);
+  border: none;
+  border-radius: 7px;
+}
+
+.discovery-error {
+  color: var(--color-error);
+}
+
+.discovery-pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 20px;
+  margin-top: 27px;
+  padding-bottom: 20px;
+}
+
+.discovery-pagination span {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.discovery-pagination button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 9px 13px;
+  color: var(--text-primary);
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 7px;
+  font-size: 12px;
+}
+
+.discovery-pagination button:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+@media (max-width: 1100px) {
+  .discovery-filters {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .filter-search {
+    grid-column: span 2;
+  }
+
+  .hackathon-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 650px) {
+  .discovery-filters {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .filter-search {
+    grid-column: span 2;
+  }
+
+  .hackathon-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .discovery-heading h1 {
+    font-size: 25px;
+  }
+}
+
+@media (max-width: 420px) {
+  .discovery-filters {
+    grid-template-columns: 1fr;
+  }
+
+  .filter-search {
+    grid-column: span 1;
+  }
+}
