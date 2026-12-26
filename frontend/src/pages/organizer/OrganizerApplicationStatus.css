@@ -1,0 +1,51 @@
+
+.organizer-status-card {
+  width: min(100%, 850px);
+}
+
+.organizer-status-links {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  margin-top: 28px;
+  text-align: center;
+}
+
+.organizer-status-apply {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  line-height: 1.5;
+}
+
+.organizer-status-apply span {
+  color: #9caac0;
+  font-size: 14px;
+}
+
+.organizer-status-apply a {
+  font-weight: 600;
+}
+
+.organizer-status-navigation {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  width: 100%;
+  padding-top: 17px;
+  border-top: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+@media (max-width: 600px) {
+  .organizer-status-card {
+    width: 100%;
+  }
+
+  .organizer-status-navigation {
+    gap: 10px;
+  }
+}

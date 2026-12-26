@@ -359,6 +359,21 @@ export default function AuthPage({
           </button>
         </form>
 
+        {/* {signup ? (
+          <footer>
+            Already registered? <Link to="/login?portal=student">Sign in</Link>
+          </footer>
+        ) : portal === "student" ? (
+          <footer>
+            New to HackTrack?{" "}
+            <Link to="/register">Create a student account</Link>
+          </footer>
+        ) : (
+          <footer>
+            <Link to="/login">Choose another portal</Link>
+          </footer>
+        )} */}
+
         {signup ? (
           <footer>
             Already registered? <Link to="/login?portal=student">Sign in</Link>
@@ -367,6 +382,11 @@ export default function AuthPage({
           <footer>
             New to HackTrack?{" "}
             <Link to="/register">Create a student account</Link>
+          </footer>
+        ) : portal === "organizer" ? (
+          <footer>
+            New to HackTrack?{" "}
+            <Link to="/organizer/apply">Create an organizer account</Link>
           </footer>
         ) : (
           <footer>

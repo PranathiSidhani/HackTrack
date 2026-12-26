@@ -100,8 +100,16 @@ function LandingPage() {
         <div className="landing-header-actions">
           <ThemeToggle />
 
-          <Link to="/login?portal=organizer" className="landing-signin">
+          {/* <Link to="/login?portal=organizer" className="landing-signin">
             Organizer Portal
+          </Link>
+
+          <Link to="/organizer/apply" className="landing-signin">
+            Apply as Organizer
+          </Link> */}
+
+          <Link to="/organizer/application-status" className="landing-signin">
+            Application Status
           </Link>
 
           <Link to="/login" className="landing-signin">

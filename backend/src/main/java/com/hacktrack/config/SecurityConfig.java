@@ -82,13 +82,19 @@ public class SecurityConfig {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.GET, "/api/v1/health", "/api/v1/colleges", "/api/v1/colleges/{id:[0-9a-fA-F-]+}").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/v1/colleges", "/api/v1/college-representatives",
-                                "/api/v1/college-representatives/status").permitAll()
+                                        .requestMatchers(HttpMethod.POST, "/api/v1/colleges",
+                                                        "/api/v1/college-representatives",
+                                                        "/api/v1/college-representatives/status",
+                                                        "/api/v1/organizer-applications",
+                                                        "/api/v1/organizer-applications/status")
+                                        .permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/register",
                                 "/api/v1/auth/login", "/api/v1/auth/refresh",
                                 "/api/v1/auth/forgot-password", "/api/v1/auth/reset-password").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/payments/webhook").permitAll()
-                        .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
+                                        .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
+                                        .requestMatchers("/api/v1/organizer-applications/college/**")
+                                        .hasRole("COLLEGE_REPRESENTATIVE")
                         .requestMatchers(HttpMethod.PATCH, "/api/v1/colleges/*/verify").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PATCH, "/api/v1/students/*/verify")
                                 .hasAnyRole("ADMIN", "COLLEGE_REPRESENTATIVE")

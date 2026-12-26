@@ -10,19 +10,21 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface HackathonRoundRepository
-        extends JpaRepository<HackathonRound, UUID> {
+                extends JpaRepository<HackathonRound, UUID> {
 
-    List<HackathonRound> findByHackathonIdOrderByRoundNumberAsc(
-            UUID hackathonId
-    );
+        List<HackathonRound> findByHackathonIdOrderByRoundNumberAsc(
+                        UUID hackathonId);
 
-    Optional<HackathonRound> findByHackathonIdAndRoundNumber(
-            UUID hackathonId,
-            Integer roundNumber
-    );
+        Optional<HackathonRound> findByHackathonIdAndRoundNumber(
+                        UUID hackathonId,
+                        Integer roundNumber);
 
-    boolean existsByHackathonIdAndStatus(
-            UUID hackathonId,
-            RoundStatus status
-    );
+        boolean existsByHackathonIdAndStatus(
+                        UUID hackathonId,
+                        RoundStatus status);
+
+        // Verify that a round belongs to a specific hackathon.
+        boolean existsByIdAndHackathonId(
+                        UUID id,
+                        UUID hackathonId);
 }

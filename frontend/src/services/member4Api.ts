@@ -107,15 +107,8 @@ export const assignJury = async (
   return response.data;
 };
 
-export const getMyJuryAssignments = async (
-  juryUserId: string
-): Promise<JuryAssignment[]> => {
-  const response = await api.get<JuryAssignment[]>(
-    "/jury/assignments/my",
-    {
-      params: { juryUserId },
-    }
-  );
+export const getMyJuryAssignments = async (): Promise<JuryAssignment[]> => {
+  const response = await api.get<JuryAssignment[]>("/jury/assignments/my");
 
   return response.data;
 };

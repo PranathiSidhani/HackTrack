@@ -1,6 +1,12 @@
 
 import { Navigate, Route, Routes } from "react-router-dom";
 
+import OrganizerApplication from "../pages/organizer/OrganizerApplication";
+import OrganizerApplicationStatus from "../pages/organizer/OrganizerApplicationStatus";
+
+import CollegeOrganizerApplications from "../pages/organizer/CollegeOrganizerApplications";
+import AdminOrganizerApplications from "../pages/organizer/AdminOrganizerApplications";
+
 import AdminCollege from "../pages/AdminCollege";
 import AdminDirectory from "../pages/AdminDirectory";
 import CollegeRequest from "../pages/auth/CollegeRequest";
@@ -67,6 +73,13 @@ function AppRoutes() {
       <Route
         path="/college/status"
         element={<CollegeRequest key="status" mode="status" />}
+      />
+
+      {/* Public organizer application routes */}
+      <Route path="/organizer/apply" element={<OrganizerApplication />} />
+      <Route
+        path="/organizer/application-status"
+        element={<OrganizerApplicationStatus />}
       />
 
       {/* Student routes */}
@@ -311,6 +324,14 @@ function AppRoutes() {
             </DashboardLayout>
           }
         />
+        <Route
+          path="/college/organizer-applications"
+          element={
+            <DashboardLayout role="college" title="Organizer Applications">
+              <CollegeOrganizerApplications />
+            </DashboardLayout>
+          }
+        />
       </Route>
 
       {/* Jury routes */}
@@ -384,6 +405,14 @@ function AppRoutes() {
           element={
             <DashboardLayout role="admin" title="Admin Dashboard">
               <DashboardHome role="admin" />
+            </DashboardLayout>
+          }
+        />
+        <Route
+          path="/admin/organizer-applications"
+          element={
+            <DashboardLayout role="admin" title="Organizer Approvals">
+              <AdminOrganizerApplications />
             </DashboardLayout>
           }
         />

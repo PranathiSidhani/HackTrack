@@ -83,6 +83,11 @@ const navigation: Record<UserRole, NavigationItem[]> = {
     { label: "Students", path: "/college/students", icon: GraduationCap },
     { label: "Participation", path: "/college/participation", icon: Users },
     { label: "Attendance", path: "/college/attendance", icon: ClipboardCheck },
+    {
+      label: "Organizer Applications",
+      path: "/college/organizer-applications",
+      icon: ClipboardList,
+    },
     { label: "Achievements", path: "/college/achievements", icon: Trophy },
     { label: "Reports", path: "/college/reports", icon: BarChart3 },
   ],
@@ -107,6 +112,11 @@ const navigation: Record<UserRole, NavigationItem[]> = {
     {
       label: "Verification",
       path: "/admin/colleges/verification",
+      icon: ShieldCheck,
+    },
+    {
+      label: "Organizer Approvals",
+      path: "/admin/organizer-applications",
       icon: ShieldCheck,
     },
     { label: "Analytics", path: "/admin/analytics", icon: BarChart3 },
